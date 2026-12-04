@@ -1,3 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-Synvis-Proprietary -->
+
 # ModbusAdapter License
 
 Copyright (C) 2026 Synvis. All rights reserved.

@@ -16,6 +16,8 @@ private slots:
     void roundToDecimals();
 
     void findDemoFile();
+    void findAdapterLicenseFile();
+    void spdxLicenseId();
 
 private:
 

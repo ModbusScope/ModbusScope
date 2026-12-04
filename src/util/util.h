@@ -90,6 +90,8 @@ public:
     }
 
     static QString findDemoFile(const QString& appDir);
+    static QString findAdapterLicenseFile(const QString& appDir, const QString& adapterId);
+    static QString spdxLicenseId(const QString& filePath);
     static QString plainTextToolTip(const QString& text);
 
     static const QList<QColor> cColorlist;

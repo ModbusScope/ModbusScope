@@ -14,6 +14,7 @@
 #include "util/util.h"
 #include "util/version.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QDir>
@@ -363,6 +364,13 @@ void AboutDialog::setAdapterInfo(SettingsModel* pSettingsModel)
         if (!pAdapter->version().isEmpty())
         {
             headerTxt += QString("<br/>v%1").arg(pAdapter->version().toHtmlEscaped());
+        }
+
+        const QString licenseFile = Util::findAdapterLicenseFile(QCoreApplication::applicationDirPath(), id);
+        const QString licenseId = Util::spdxLicenseId(licenseFile);
+        if (!licenseId.isEmpty())
+        {
+            headerTxt += "<br/>" + tr("License: %1").arg(licenseId.toHtmlEscaped());
         }
 
         blocks << QString("<p style=\"margin-top:8px;\">%1<br/>%2</p>")

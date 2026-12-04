@@ -10,6 +10,9 @@
 #   adapters/IEC104/iec104adapter.exe      (Windows)
 #   adapters/Dummy/dummyadapter            (Linux)
 #   adapters/Dummy/dummyadapter.exe        (Windows)
+#
+# ADAPTER_LICENSE_FILE points to the adapter's license file; it is copied to
+# licenses/<adapter>/ in the output directory, matching the deployed layout.
 
 if(WIN32)
     set(_adapter_suffix ".exe")
@@ -20,6 +23,7 @@ endif()
 add_executable(modbusadapter IMPORTED GLOBAL)
 set_target_properties(modbusadapter PROPERTIES
     IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/Modbus/modbusadapter${_adapter_suffix}"
+    ADAPTER_LICENSE_FILE "${CMAKE_CURRENT_SOURCE_DIR}/Modbus/LICENSE.md"
 )
 
 # dummymodbusadapter is a test-harness stub of the Modbus protocol (used only by
@@ -33,6 +37,7 @@ set_target_properties(dummymodbusadapter PROPERTIES
 add_executable(iec104adapter IMPORTED GLOBAL)
 set_target_properties(iec104adapter PROPERTIES
     IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/IEC104/iec104adapter${_adapter_suffix}"
+    ADAPTER_LICENSE_FILE "${CMAKE_CURRENT_SOURCE_DIR}/IEC104/LICENSE"
 )
 
 # dummyadapter is a real, user-selectable protocol adapter (AdapterDiscovery picks it up as

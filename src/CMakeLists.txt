@@ -64,7 +64,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 # Reset GUI type to blank
 set(GUI_TYPE "")
 
-# Copy a prebuilt adapter next to the main executable so it can be found at runtime.
+# Copy a prebuilt adapter next to the main executable so it can be found at runtime, and its
+# license file (ADAPTER_LICENSE_FILE) to licenses/<adapter>/ so the About dialog can show it.
 # The adapter binary is a tracked input, so an updated adapter is re-copied without relinking the application.
 function(copy_adapter_to_output ADAPTER_TARGET OUTPUT_DIR)
     get_target_property(adapter_source ${ADAPTER_TARGET} IMPORTED_LOCATION)
@@ -82,7 +83,24 @@ function(copy_adapter_to_output ADAPTER_TARGET OUTPUT_DIR)
         COMMENT "Copying ${ADAPTER_TARGET} to output directory"
         VERBATIM
     )
-    add_custom_target(copy_${ADAPTER_TARGET} ALL DEPENDS "${adapter_output}")
+    set(copied_files "${adapter_output}")
+    get_target_property(license_source ${ADAPTER_TARGET} ADAPTER_LICENSE_FILE)
+    if(license_source)
+        get_filename_component(adapter_base_name "${adapter_source}" NAME_WLE)
+        get_filename_component(license_name "${license_source}" NAME)
+        set(license_output "${OUTPUT_DIR}/licenses/${adapter_base_name}/${license_name}")
+        add_custom_command(
+            OUTPUT "${license_output}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${OUTPUT_DIR}/licenses/${adapter_base_name}"
+            COMMAND ${CMAKE_COMMAND} -E copy "${license_source}" "${license_output}"
+            DEPENDS "${license_source}"
+            COMMENT "Copying ${ADAPTER_TARGET} license to output directory"
+            VERBATIM
+        )
+        list(APPEND copied_files "${license_output}")
+    endif()
+
+    add_custom_target(copy_${ADAPTER_TARGET} ALL DEPENDS ${copied_files})
     add_dependencies(${PROJECT_NAME} copy_${ADAPTER_TARGET})
 endfunction()
 
