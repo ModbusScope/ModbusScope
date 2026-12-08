@@ -2,7 +2,7 @@
 
 Open via **Project > Settings...** and select the **Connections [modbus]** page.
 
-Each connection has its own tab. Click **+** to add a connection. Closing a tab removes the connection after a confirmation.
+Each connection has its own tab. Click **+** to add a connection. Closing a tab removes the connection after a confirmation. The last connection cannot be removed.
 
 ## Common settings
 
