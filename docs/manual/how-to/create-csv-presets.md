@@ -39,7 +39,7 @@ This guide shows how to create a `presets.json` file so that ModbusScope automat
 - If a valid preset file is found, it replaces the built-in presets entirely.
 - A preset can omit `keyword` if you always want to select it manually.
 - Timestamps in seconds: set `"timeinmilliseconds": false` to have ModbusScope convert them on load.
-- Existing `presets.xml` files continue to work without changes. See [Reference: Preset file format — backward compatibility](../reference/preset-file-format.md#backward-compatibility-xml-format).
+- Existing `presets.xml` files continue to work without changes. See [Reference: Preset file format — backward compatibility](../reference/preset-file-format.md#backward-compatibility--xml-format).
 
 ## See also
 

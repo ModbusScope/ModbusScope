@@ -28,6 +28,7 @@ ModbusScope documentation
    Write expressions <how-to/write-expressions>
    Import from MBC file <how-to/import-mbc-file>
    Use markers <how-to/use-markers>
+   Navigate the graph <how-to/navigate-the-graph>
    Export data <how-to/export-data>
    Open a CSV file <how-to/open-csv-file>
    Create CSV presets <how-to/create-csv-presets>
@@ -43,6 +44,7 @@ ModbusScope documentation
    Connection settings <reference/connection-settings>
    Device settings <reference/device-settings>
    Log settings <reference/log-settings>
+   Graph scaling <reference/graph-scaling>
    CSV format <reference/csv-format>
    Preset file format <reference/preset-file-format>
 
@@ -53,6 +55,7 @@ ModbusScope documentation
    Connections and devices <explanation/connections-and-devices>
    Polling and sample rate <explanation/polling-and-sample-rate>
    How expressions work <explanation/expressions>
+   Graph scaling and navigation <explanation/graph-scaling>
    Diagnostic logs <explanation/diagnostic-logs>
    Licensing <explanation/licensing>
 

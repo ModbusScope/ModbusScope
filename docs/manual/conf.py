@@ -15,6 +15,8 @@ author = 'Jens Geudens'
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
 
+myst_heading_anchors = 3
+
 extensions = ["sphinx_rtd_theme",
               "myst_parser",
               "sphinx.ext.imgconverter",
@@ -54,8 +56,6 @@ html_logo = "../../resources/icon/icon_original.svg"
 html_favicon = "../../resources/icon/application.ico"
 html_theme_options = {
     'logo_only': False,
-    'display_version': True,
-
     'navigation_depth': 2,
 }
 
