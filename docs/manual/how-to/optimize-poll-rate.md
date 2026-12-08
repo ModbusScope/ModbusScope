@@ -19,11 +19,11 @@ Each additional register adds at least one Modbus request. Remove registers you 
 **Group registers at consecutive addresses.**
 ModbusScope reads consecutive addresses in a single packet. A gap between addresses forces a separate request. If your device allows it, arrange the registers you poll so their addresses are adjacent (e.g. `40001`, `40002`, `40003` rather than `40001`, `40010`, `40050`).
 
-**Increase max consecutive registers per device.**
-If your device can handle larger read requests, increase **Max consecutive registers** in the **Devices** page of the Settings dialog. This allows ModbusScope to fetch more registers per packet when addresses are grouped.
+**Keep max consecutive registers high.**
+**Max Consecutive Registers** in the **Devices** page of the Settings dialog defaults to `125`, the Modbus maximum. Only lower it if the device rejects large read requests: a lower value means more packets per poll cycle.
 
-**Enable persistent connection (TCP only).**
-When **Persistent connection** is off, ModbusScope opens and closes the TCP socket each poll cycle. Enabling it removes this overhead.
+**Keep the connection persistent (TCP only).**
+When **Keep Connection Persistent** is off, ModbusScope opens and closes the TCP socket each poll cycle. It is on by default; keep it on to avoid this overhead.
 
 **Result:** After applying these changes, the effective sample rate should be closer to the configured poll interval.
 

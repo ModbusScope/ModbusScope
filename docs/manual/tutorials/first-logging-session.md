@@ -4,7 +4,7 @@ This tutorial walks you through a complete ModbusScope session from a fresh inst
 
 **What you need:**
 
-- ModbusScope installed on your computer ([download](https://github.com/ModbusScope/ModbusScope/releases/latest))
+- ModbusScope installed on your computer ([download](https://modbusscope.com/downloads/))
 - A Modbus TCP device reachable on your network (this tutorial uses `192.168.1.10`, port `502`, slave ID `1`)
 - Three holding-register data points at addresses `40001`, `40002`, `40003`
 
@@ -15,11 +15,11 @@ If your device uses different values, substitute them at each step.
 ## Step 1 — Add a connection
 
 1. Open ModbusScope. On first start the **Quick Start** dialog appears; you can reopen it later via **Help > Quick Start...**.
-2. Go to **Project > Settings...** (or click **Settings...** in the toolbar) and open the connection page of the Modbus adapter.
-3. Set **Protocol** to `TCP`.
-4. Set **IP address** to `192.168.1.10`.
-5. Set **Port** to `502`.
-6. Leave **Timeout** at the default.
+2. Go to **Project > Settings...** (or click **Settings...** in the toolbar) and open the **Connections [modbus]** page. A first connection is already there.
+3. Set **Connection Type** to `TCP`.
+4. Set **IP Address** to `192.168.1.10`.
+5. Set **TCP Port** to `502`.
+6. Leave **Timeout (ms)** at the default.
 7. Click **OK**.
 
 ## Step 2 — Add a device
@@ -27,7 +27,7 @@ If your device uses different values, substitute them at each step.
 1. In the Settings dialog, open the **Devices** page.
 2. Click the **+** button next to the device tabs.
 3. Set **Name** to `My device`.
-4. Set **Protocol adapter** to the Modbus adapter and select the connection you just created.
+4. Set **Protocol adapter** to the Modbus adapter and set **Connection** to the connection you just configured.
 5. Set **Slave ID** to `1` (the Modbus slave ID of the device).
 6. Click **OK**.
 
