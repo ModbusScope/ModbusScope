@@ -18,7 +18,7 @@ The actual interval is `max(poll_interval, time_to_read_all_registers)`. If read
 
 **Number of devices.** Reads to different devices cannot be merged. A session with two devices requires at least two separate exchanges, even if the registers are otherwise identical.
 
-**TCP connection overhead.** Without persistent connection enabled, ModbusScope opens and closes a TCP socket each poll cycle. The TCP handshake adds round-trip time. Enabling persistent connection avoids this.
+**TCP connection overhead.** When **Keep Connection Persistent** is off, ModbusScope opens and closes a TCP socket each poll cycle. The TCP handshake adds round-trip time. The setting is on by default, which avoids this.
 
 ## Getting a faster rate
 
@@ -26,7 +26,7 @@ The most effective actions, roughly in order of impact:
 
 1. Remove registers you do not need.
 2. Arrange register addresses to be consecutive (requires device firmware cooperation).
-3. Enable persistent connection for TCP devices.
+3. Keep **Keep Connection Persistent** on for TCP connections.
 4. Increase max consecutive registers in Device settings if the device supports it.
 5. Lower the poll interval — but only after the steps above, because the transport latency sets a floor regardless of this setting.
 

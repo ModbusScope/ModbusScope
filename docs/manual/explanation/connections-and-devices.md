@@ -4,11 +4,11 @@ ModbusScope separates the concepts of a connection and a device. Users new to th
 
 ## What a connection is
 
-A connection describes the transport: how bytes move between the computer running ModbusScope and the physical bus. This is either a TCP socket (an IP address and port) or a serial port (a COM port name with its baud rate, parity, and framing parameters). ModbusScope opens and manages this transport for you.
+A connection describes the transport: how bytes move between the computer running ModbusScope and the physical bus. This is either a TCP socket (an IP address and port) or a serial port (a COM port name with its baud rate, parity, and framing parameters), plus the response timeout. ModbusScope opens and manages this transport for you.
 
 ## What a device is
 
-A device describes a Modbus slave sitting on that transport. It carries the Modbus-protocol parameters: slave ID, timeout, the maximum number of registers to request in one packet, and the byte order for 32-bit values. Each device is linked to exactly one connection.
+A device describes a Modbus slave sitting on that transport. It carries the Modbus-protocol parameters: slave ID, the maximum number of registers to request in one packet, and the byte order for 32-bit values. Each device is linked to exactly one connection.
 
 ## Why they are separate
 
