@@ -4,7 +4,7 @@ Presets are stored in a JSON file named `presets.json`. See [Create CSV presets]
 
 ## Top-level structure
 
-```json
+```text
 {
   "presets": [
     { ... },
