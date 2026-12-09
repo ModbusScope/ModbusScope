@@ -7,6 +7,7 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 * Screenshot can be copied to the clipboard; the output mode is selected from the screenshot toolbar button and can be remembered; the button icon briefly confirms a copy
 * IEC 104 adapter is bundled alongside the Modbus adapter
 * Release packages include the license texts and third-party notices
+* The About dialog shows the software license of each adapter
 
 ### Fixed
 

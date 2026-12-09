@@ -14,6 +14,7 @@
 #include "util/util.h"
 #include "util/version.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QDir>
@@ -365,6 +366,13 @@ void AboutDialog::setAdapterInfo(SettingsModel* pSettingsModel)
             headerTxt += QString("<br/>v%1").arg(pAdapter->version().toHtmlEscaped());
         }
 
+        const QString licenseFile = Util::findAdapterLicenseFile(QCoreApplication::applicationDirPath(), id);
+        const QString licenseId = Util::spdxLicenseId(licenseFile);
+        if (!licenseId.isEmpty())
+        {
+            headerTxt += "<br/>" + tr("Code license: %1").arg(licenseId.toHtmlEscaped());
+        }
+
         blocks << QString("<p style=\"margin-top:8px;\">%1<br/>%2</p>")
                     .arg(headerTxt, licenseInfoHtml(pAdapter->licenseInfo()));
     }
@@ -398,10 +406,10 @@ QString AboutDialog::licenseInfoHtml(const AdapterLicenseInfo& license)
     case AdapterLicenseInfo::State::NotFound:
         return tr("No license found (searched %1)").arg(license.path.toHtmlEscaped());
     case AdapterLicenseInfo::State::Unknown:
-        return tr("No license information reported");
+        return QString();
     }
 
-    return tr("No license information reported");
+    return QString();
 }
 
 /*!

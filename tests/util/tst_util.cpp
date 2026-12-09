@@ -98,4 +98,84 @@ void TestUtil::findDemoFile()
     QCOMPARE(Util::findDemoFile(appDir), QFileInfo(appFile).canonicalFilePath());
 }
 
+static bool writeFile(const QString& path, const QByteArray& content)
+{
+    if (!QDir().mkpath(QFileInfo(path).absolutePath()))
+    {
+        return false;
+    }
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly))
+    {
+        return false;
+    }
+    return file.write(content) == content.size();
+}
+
+void TestUtil::findAdapterLicenseFile()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString appDir = dir.path() + "/bin";
+    QVERIFY(QDir().mkpath(appDir));
+
+    QVERIFY(Util::findAdapterLicenseFile(appDir, "modbus").isEmpty());
+
+    const QString sharePath = dir.path() + "/share/doc/modbusscope/licenses/modbusadapter/LICENSE.md";
+    QVERIFY(writeFile(sharePath, "license"));
+    QCOMPARE(Util::findAdapterLicenseFile(appDir, "modbus"), QFileInfo(sharePath).canonicalFilePath());
+
+    const QString appMdPath = appDir + "/licenses/modbusadapter/LICENSE.md";
+    QVERIFY(writeFile(appMdPath, "license"));
+    QCOMPARE(Util::findAdapterLicenseFile(appDir, "modbus"), QFileInfo(appMdPath).canonicalFilePath());
+
+    const QString appPath = appDir + "/licenses/modbusadapter/LICENSE";
+    QVERIFY(writeFile(appPath, "license"));
+    QCOMPARE(Util::findAdapterLicenseFile(appDir, "modbus"), QFileInfo(appPath).canonicalFilePath());
+
+    QVERIFY(Util::findAdapterLicenseFile(appDir, "iec104").isEmpty());
+    QVERIFY(Util::findAdapterLicenseFile(appDir, "").isEmpty());
+
+    QVERIFY(writeFile(dir.path() + "/licenses/xadapter/LICENSE", "license"));
+    QVERIFY(Util::findAdapterLicenseFile(appDir, "../licenses/x").isEmpty());
+}
+
+void TestUtil::spdxLicenseId()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+
+    const QString plainPath = dir.path() + "/plain";
+    QVERIFY(writeFile(plainPath, "SPDX-License-Identifier: GPL-3.0-only\n\nGNU GENERAL PUBLIC LICENSE\n"));
+    QCOMPARE(Util::spdxLicenseId(plainPath), QString("GPL-3.0-only"));
+
+    const QString commentPath = dir.path() + "/comment.md";
+    QVERIFY(writeFile(commentPath, "<!-- SPDX-License-Identifier: LicenseRef-Proprietary -->\n# License\n"));
+    QCOMPARE(Util::spdxLicenseId(commentPath), QString("LicenseRef-Proprietary"));
+
+    const QString compactCommentPath = dir.path() + "/compact.md";
+    QVERIFY(writeFile(compactCommentPath, "<!--SPDX-License-Identifier:MIT-->\n"));
+    QCOMPARE(Util::spdxLicenseId(compactCommentPath), QString("MIT"));
+
+    const QString compoundPath = dir.path() + "/compound";
+    QVERIFY(writeFile(compoundPath, "SPDX-License-Identifier: MIT OR Apache-2.0\r\n"));
+    QCOMPARE(Util::spdxLicenseId(compoundPath), QString("MIT OR Apache-2.0"));
+
+    const QString compoundCommentPath = dir.path() + "/compound.md";
+    QVERIFY(writeFile(compoundCommentPath,
+                      "<!-- SPDX-License-Identifier: GPL-2.0-only WITH Classpath-exception-2.0 -->\n"));
+    QCOMPARE(Util::spdxLicenseId(compoundCommentPath), QString("GPL-2.0-only WITH Classpath-exception-2.0"));
+
+    const QString latePath = dir.path() + "/late";
+    QVERIFY(writeFile(latePath, QByteArray("\n").repeated(20) + "SPDX-License-Identifier: MIT\n"));
+    QVERIFY(Util::spdxLicenseId(latePath).isEmpty());
+
+    const QString nonePath = dir.path() + "/none";
+    QVERIFY(writeFile(nonePath, "GNU GENERAL PUBLIC LICENSE\n"));
+    QVERIFY(Util::spdxLicenseId(nonePath).isEmpty());
+
+    QVERIFY(Util::spdxLicenseId(dir.path() + "/missing").isEmpty());
+    QVERIFY(Util::spdxLicenseId(QString()).isEmpty());
+}
+
 QTEST_GUILESS_MAIN(TestUtil)
