@@ -1,4 +1,4 @@
-The latest *ModbusScope* installer or standalone version can always be downloaded from the [release page](https://github.com/ModbusScope/ModbusScope/releases).
+The latest *ModbusScope* installer or standalone version can always be downloaded from the [downloads page](https://modbusscope.com/downloads/).
 
 ## Unreleased
 
@@ -11,12 +11,10 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 
 ### Fixed
 
-* ModbusScope v3 and v4 (XML) project files load with working connections; the Modbus adapter no longer rejects their connection settings
 * An address the adapter rejects in the add signal form no longer stops the adapter
 * Compose expression no longer accepts an expression with a syntax error or an unknown device; an expression that mixes `.` and `,` as decimal separator is now reported as a syntax error
 * The add signal form shows why the adapter rejected an address
 * Expression error messages show the expression as written instead of its internal representation
-* A stored connection without an id gets a free id instead of duplicating an existing one
 
 ### Changed
 
@@ -30,9 +28,9 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 * Compose expression: the data point table has a row for each occurrence of a data point, a data point the adapter rejects is shown in red and blocks Accept, and a syntax error marks only the part of the expression where it was found
 * The Signals table has a Data point column that shows what each signal reads, as described by the adapter, and the error of an expression that does not parse
 * Selecting a signal edits it in the panel: its name, axis, and the device and address fields of each data point, without changing the rest of the expression
-* Settings shows the adapter's protocol name instead of its internal id; the connection id is read-only
+* Settings shows the adapter's protocol name instead of its internal id
 
-## [v5.0.2](https://github.com/jgeudens/ModbusScope/releases/tag/5.0.2) (02/11/2026)
+## [v5.0.2](https://github.com/ModbusScope/ModbusScope/releases/tag/5.0.2) (02/11/2026)
 
 ### Fixed
 
@@ -40,7 +38,7 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 * A project file that lists a device in only its devices section or only its adapter config is aligned on load
 * A stored connection without an id gets a unique id instead of duplicating an existing one; the connection id is read-only in the connection settings
 
-## [v5.0.1](https://github.com/jgeudens/ModbusScope/releases/tag/5.0.1) (09/10/2026)
+## [v5.0.1](https://github.com/ModbusScope/ModbusScope/releases/tag/5.0.1) (09/10/2026)
 
 ### Added
 
@@ -70,13 +68,13 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 * Completely rewritten user manual, organised into tutorials, how-to guides, reference and explanation (Diataxis)
 * Update bundled dependencies
 
-## [v4.2.2](https://github.com/jgeudens/ModbusScope/releases/tag/4.2.2) (28/04/2026)
+## [v4.2.2](https://github.com/ModbusScope/ModbusScope/releases/tag/4.2.2) (28/04/2026)
 
 ### Changed
 
 * Update URL for update check
 
-## [v4.2.1](https://github.com/jgeudens/ModbusScope/releases/tag/4.2.1) (31/03/2026)
+## [v4.2.1](https://github.com/ModbusScope/ModbusScope/releases/tag/4.2.1) (31/03/2026)
 
 ### Fixed
 
@@ -88,7 +86,7 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 * Improve copying diagnostic logs to the clipboard
 * Improve enabling debug logs
 
-## [v4.2.0](https://github.com/jgeudens/ModbusScope/releases/tag/4.2.0) (09/01/2026)
+## [v4.2.0](https://github.com/ModbusScope/ModbusScope/releases/tag/4.2.0) (09/01/2026)
 
 ### Added
 
@@ -107,7 +105,7 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 
 * Replaced workaround to force light theme with standard function
 
-## [v4.1.1](https://github.com/jgeudens/ModbusScope/releases/tag/4.1.1) (11/09/2025)
+## [v4.1.1](https://github.com/ModbusScope/ModbusScope/releases/tag/4.1.1) (11/09/2025)
 
 ### Added 
 
@@ -117,7 +115,7 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 
 * Always use light mode even when system is configured as dark mode ([Github #372](https://github.com/ModbusScope/ModbusScope/issues/372))
 
-## [v4.1.0](https://github.com/jgeudens/ModbusScope/releases/tag/4.1.0) (03/07/2025)
+## [v4.1.0](https://github.com/ModbusScope/ModbusScope/releases/tag/4.1.0) (03/07/2025)
 
 ### Added 
 
@@ -131,7 +129,7 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 * Make sure color of register remains visible when register is selected in register window
 * Various improvements to importing MBC registers ([Github #344](https://github.com/ModbusScope/ModbusScope/issues/344))
 
-## [v4.0.1](https://github.com/jgeudens/ModbusScope/releases/tag/4.0.1) (23/12/2024)
+## [v4.0.1](https://github.com/ModbusScope/ModbusScope/releases/tag/4.0.1) (23/12/2024)
 
 ### Added 
 
