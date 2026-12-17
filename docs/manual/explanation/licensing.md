@@ -2,6 +2,8 @@
 
 Some adapters, including the bundled Modbus adapter, enforce limits (for example on the number of devices or data points) unless a license is installed. This page explains where to see an adapter's license status, how to request and install a license, and what happens when a limit is exceeded.
 
+The IEC 104 adapter does not use a license.
+
 ## Where you see license status
 
 Go to **Help > About...**. Each configured adapter is listed there along with its current license state and the software license it is distributed under (for example `GPL-3.0-only`).

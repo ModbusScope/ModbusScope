@@ -1,6 +1,19 @@
-# Register syntax reference
+# Data point syntax reference
 
-## Expression form
+A data point reference in an expression has this general form:
+
+```text
+${ADDRESS[@DEVICE]...}
+```
+
+| Part | Required | Description |
+| --- | --- | --- |
+| `ADDRESS` | Yes | Address of the data point. The syntax depends on the protocol adapter of the device |
+| `@DEVICE` | No | Device ID to read from, see [Device settings](device-settings.md). Defaults to device 1 if omitted |
+
+The adapter of the device defines the rest of the syntax. The **Expression help** section of the **Compose expression** window shows the syntax for each adapter.
+
+## Modbus
 
 ```text
 ${REG[@DEVICE][:TYPE]}
@@ -22,13 +35,11 @@ ${REG[@DEVICE][:TYPE]}
 | `${i0}` | Input register at address 0, unsigned 16-bit, device 1 |
 | `${c5@3}` | Coil 5, device 3 |
 
----
-
-## Address notation
+### Address notation
 
 Two notations are supported and can be mixed in the same session.
 
-### Modicon 5-digit notation
+#### Modicon 5-digit notation
 
 Encodes the object type and address in one number. Limited to addresses 1–9999 within each type.
 
@@ -41,7 +52,7 @@ Encodes the object type and address in one number. Limited to addresses 1–9999
 
 Address `40001` in Modicon notation maps to Modbus address `0` on the wire.
 
-### Prefix notation
+#### Prefix notation
 
 Use a letter prefix followed by the full 0–65535 address. Required when the address exceeds 9999 within its type.
 
@@ -54,9 +65,7 @@ Use a letter prefix followed by the full 0–65535 address. Required when the ad
 
 ModbusScope stores addresses in Modicon notation when they fit; otherwise it uses prefix notation.
 
----
-
-## Data types
+### Data types
 
 Applies to holding registers and input registers only.
 
@@ -71,3 +80,16 @@ Applies to holding registers and input registers only.
 The byte order of 32-bit types is controlled by the **32-bit little-endian** setting on the device. See [Device settings](device-settings.md).
 
 For coils and discrete inputs, `:TYPE` is accepted but ignored. The result is always `0` or `1`.
+
+## IEC 104
+
+```text
+${IOA[@DEVICE]}
+```
+
+| Part | Required | Description |
+| --- | --- | --- |
+| `IOA` | Yes | Information object address, 1–16777215 |
+| `@DEVICE` | No | Device ID to read from. Defaults to device 1 if omitted |
+
+There is no data type: the station's messages define the type of each data point.

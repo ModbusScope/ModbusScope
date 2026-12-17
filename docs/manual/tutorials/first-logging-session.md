@@ -2,6 +2,8 @@
 
 This tutorial walks you through a complete ModbusScope session from a fresh installation to a saved CSV file. You will connect to a Modbus TCP device, add three signals, log data, and export it.
 
+Devices of other protocols, such as IEC 104, follow the same steps with their own connection and device settings.
+
 **What you need:**
 
 - ModbusScope installed on your computer ([download](https://modbusscope.com/downloads/))
@@ -20,7 +22,6 @@ If your device uses different values, substitute them at each step.
 4. Set **IP Address** to `192.168.1.10`.
 5. Set **TCP Port** to `502`.
 6. Leave **Timeout (ms)** at the default.
-7. Click **OK**.
 
 ## Step 2 — Add a device
 
@@ -35,7 +36,7 @@ If your device uses different values, substitute them at each step.
 
 1. Click **Signals** in the toolbar.
 2. In the panel on the right, set the name to `Signal 1` and select the device you just created.
-3. Fill in the address fields for holding register 0. The **Expression** section shows `${h0}`.
+3. Fill in the address fields for holding register 0 (`40001` in Modicon notation). The **Expression** section shows `${h0}`.
 4. Click **Add to table**. The panel keeps the device and the address fields.
 5. Change the name to `Signal 2` and the address to 1, then click **Add to table**.
 6. Change the name to `Signal 3` and the address to 2, then click **Add to table**.
@@ -85,5 +86,6 @@ The graph stops updating. You can continue to pan and zoom the captured data bef
 
 - [Navigate the graph: scaling, zoom, and pan](../how-to/navigate-the-graph.md)
 - [Add a second connection and device](../how-to/configure-tcp-connection.md)
+- [Connect to an IEC 104 station](../how-to/configure-iec104-connection.md)
 - [Write expressions to convert or combine data point values](../how-to/write-expressions.md)
 - [Save your signal configuration as a project file](../how-to/save-restore-project.md)

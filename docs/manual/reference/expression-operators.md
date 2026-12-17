@@ -1,6 +1,6 @@
 # Expression operators reference
 
-Register references (`${...}`) are resolved first; the resulting numeric values are then passed to the expression parser.
+Data point references (`${...}`) are resolved first; the resulting numeric values are then passed to the expression parser. The examples on this page use Modbus data point references; the operators work the same for every protocol.
 
 ## Arithmetic operators
 
@@ -87,6 +87,6 @@ Use parentheses to override precedence.
 
 ## See also
 
-- [Register syntax](register-syntax.md)
+- [Data point syntax](register-syntax.md)
 - [Write expressions (how-to)](../how-to/write-expressions.md)
 - [Explanation: How expressions work](../explanation/expressions.md)

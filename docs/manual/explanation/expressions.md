@@ -6,7 +6,7 @@ ModbusScope lets you attach an expression to each signal. Instead of displaying 
 
 When ModbusScope reads a data point, the process has two stages.
 
-In the first stage, the application resolves all `${...}` references in the expression. Each reference is replaced with the numeric value read from the corresponding Modbus address. If any referenced address fails to read (timeout, Modbus exception, out-of-range index), the entire expression result is marked invalid for that cycle and no point is plotted.
+In the first stage, the application resolves all `${...}` references in the expression. Each reference is replaced with the numeric value the adapter read for that data point. If any referenced data point fails to read (timeout, protocol error, no value yet), the entire expression result is marked invalid for that cycle and no point is plotted.
 
 In the second stage, the resulting arithmetic string is passed to the expression parser, which evaluates it to a single number. This value is what appears on the graph.
 
@@ -14,7 +14,7 @@ In the second stage, the resulting arithmetic string is passed to the expression
 
 The parser supports the operators listed in [Expression operators reference](../reference/expression-operators.md): arithmetic, bitwise operations, shifts, and comparison/logical operators. It understands decimal, hexadecimal, and binary number literals, and it accepts either `.` or `,` as decimal separator, as long as one expression uses only one of them.
 
-An expression can reference multiple data points. `${40001} * ${40002@2}` reads one data point from device 1 and one from device 2, then multiplies them. All referenced data points are read in the same poll cycle.
+An expression can reference multiple data points, also on devices of different protocols. With Modbus devices, `${40001} * ${40002@2}` reads one data point from device 1 and one from device 2, then multiplies them. All referenced data points are read in the same poll cycle.
 
 ## What the parser cannot do
 
@@ -32,4 +32,4 @@ The compose expression window evaluates the expression in real time as you type.
 
 - [Write expressions (how-to)](../how-to/write-expressions.md)
 - [Reference: Expression operators](../reference/expression-operators.md)
-- [Reference: Register syntax](../reference/register-syntax.md)
+- [Reference: Data point syntax](../reference/register-syntax.md)

@@ -1,6 +1,6 @@
-# Optimize the poll rate
+# Modbus: Optimize the poll rate
 
-This guide shows how to reduce the logging interval when samples are arriving too slowly.
+This guide shows how to reduce the logging interval when samples from Modbus devices are arriving too slowly. For IEC 104 devices the poll time alone decides the sample rate, see [Polling and sample rate](../explanation/polling-and-sample-rate.md#iec-104).
 
 ## Steps
 
@@ -9,7 +9,7 @@ This guide shows how to reduce the logging interval when samples are arriving to
 3. Click **OK**.
 4. Start logging and observe whether the actual sample rate meets the reduced interval.
 
-If the interval is still slower than expected, the bottleneck is the Modbus protocol, not the poll timer. Apply the steps below.
+If the interval is still slower than expected, the bottleneck is the Modbus communication, not the poll timer. Apply the steps below.
 
 ## Reduce Modbus overhead
 
