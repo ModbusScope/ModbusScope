@@ -22,27 +22,28 @@ ModbusScope documentation
    :maxdepth: 2
    :caption: How-to guides
 
-   Configure a TCP connection <how-to/configure-tcp-connection>
-   Configure an RTU connection <how-to/configure-rtu-connection>
    Add signals <how-to/add-data-points>
    Write expressions <how-to/write-expressions>
-   Import from MBC file <how-to/import-mbc-file>
    Use markers <how-to/use-markers>
    Navigate the graph <how-to/navigate-the-graph>
    Export data <how-to/export-data>
    Open a CSV file <how-to/open-csv-file>
    Create CSV presets <how-to/create-csv-presets>
-   Optimize poll rate <how-to/optimize-poll-rate>
    Save and restore a project <how-to/save-restore-project>
+   Modbus: Configure a TCP connection <how-to/configure-tcp-connection>
+   Modbus: Configure an RTU connection <how-to/configure-rtu-connection>
+   Modbus: Import registers from an MBC file <how-to/import-mbc-file>
+   Modbus: Optimize the poll rate <how-to/optimize-poll-rate>
+   IEC 104: Configure a connection <how-to/configure-iec104-connection>
 
 .. toctree::
    :maxdepth: 2
    :caption: Reference
 
-   Register syntax <reference/register-syntax>
-   Expression operators <reference/expression-operators>
    Connection settings <reference/connection-settings>
    Device settings <reference/device-settings>
+   Data point syntax <reference/register-syntax>
+   Expression operators <reference/expression-operators>
    Log settings <reference/log-settings>
    Graph scaling <reference/graph-scaling>
    CSV format <reference/csv-format>
@@ -52,6 +53,7 @@ ModbusScope documentation
    :maxdepth: 2
    :caption: Explanation
 
+   Protocol adapters <explanation/protocol-adapters>
    Connections and devices <explanation/connections-and-devices>
    Polling and sample rate <explanation/polling-and-sample-rate>
    How expressions work <explanation/expressions>

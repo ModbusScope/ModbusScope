@@ -1,4 +1,4 @@
-# Configure a Modbus RTU connection
+# Modbus: Configure an RTU connection
 
 This guide shows how to add and configure a Modbus RTU (serial) connection in ModbusScope.
 
@@ -15,11 +15,11 @@ This guide shows how to add and configure a Modbus RTU (serial) connection in Mo
 9. Set **Timeout (ms)** to the maximum time in milliseconds to wait for a response.
 10. Click **OK**.
 
-**Result:** The connection is saved. You can now link a device to it in the **Devices** page of the Settings dialog.
+**Result:** The connection is saved. You can now link a device to it in the **Devices** page of the Settings dialog: set **Protocol adapter** to the Modbus adapter, select this connection and set the **Slave ID**.
 
 > All serial parameters (baud rate, parity, data bits, stop bits) must match the settings on the physical Modbus bus. A mismatch will prevent communication.
 
 ## See also
 
 - [Reference: Connection settings](../reference/connection-settings.md)
-- [Configure a Modbus TCP connection](configure-tcp-connection.md)
+- [Modbus: Configure a TCP connection](configure-tcp-connection.md)

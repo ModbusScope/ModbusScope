@@ -4,7 +4,7 @@ This guide shows how to add signals to monitor in ModbusScope.
 
 ## Before you start
 
-You must have at least one connection and one device configured. See [Configure a TCP connection](configure-tcp-connection.md) or [Configure an RTU connection](configure-rtu-connection.md).
+You must have at least one connection and one device configured. See [Reference: Connection settings](../reference/connection-settings.md) and [Reference: Device settings](../reference/device-settings.md).
 
 ## Steps
 
@@ -16,7 +16,7 @@ You must have at least one connection and one device configured. See [Configure 
 3. In the **Signal** section, optionally enter a **name** for the graph legend. A signal without a name is called *New signal*, *New signal 2*, and so on.
 4. In the same section, select **Y1 axis** or **Y2 axis**.
 5. In the **Data point** section, select the **device**. The line below it shows the device's protocol.
-6. Fill in the address fields. They depend on the device's protocol, for example the object type, address and data type for Modbus. The **Expression** section shows the data point reference that will be added, for example `${h0}`. It is updated after each change.
+6. Fill in the address fields. They depend on the device's protocol, for example the object type, address and data type for Modbus. The **Expression** section shows the data point reference that will be added, for example `${h0}` for a Modbus holding register. It is updated after each change.
 7. Click **Add to table** or press Enter. The signal is added to the table and the line above the button names it. The panel stays open and keeps the device, the address fields and the axis, so for the next signal you only change what differs, for example the address.
 
    If the adapter rejects the address, no reference is shown, **Add to table** is disabled and the reason appears above it. Correct the fields to try again.
@@ -29,7 +29,7 @@ You must have at least one connection and one device configured. See [Configure 
 
     On **OK**, signals whose expression changed, and signals that you deactivated, lose the data of the previous log. Other signals keep their data.
 
-To calculate with a data point, add the signal first and then click **…** in its **Expression** column. See [Write expressions](write-expressions.md) and [Reference: Register syntax](../reference/register-syntax.md).
+To calculate with a data point, add the signal first and then click **…** in its **Expression** column. See [Write expressions](write-expressions.md) and [Reference: Data point syntax](../reference/register-syntax.md).
 
 **Result:** The signals appear in the main window. They will be polled when you click **Start logging**.
 
@@ -51,11 +51,11 @@ To add a new signal again, click **Add signal** or clear the selection.
 
 ## Tips
 
-- To reference a specific device, add `@DEVICE` to the expression (e.g. `${40001@2}` reads from device 2). Device 1 is used by default.
+- To reference a specific device, add `@DEVICE` to the data point reference (e.g. `${40001@2}` reads Modbus register 40001 from device 2). Device 1 is used by default.
 - To calculate or combine values, use an expression instead of a bare address. See [Write expressions](write-expressions.md).
-- Importing registers from a `.mbc` file is faster than adding them by hand. See [Import from MBC file](import-mbc-file.md).
-- Consecutive data point addresses are read in a single Modbus packet. Gaps between addresses split the request and slow down the poll rate. See [Optimize poll rate](optimize-poll-rate.md).
+- Modbus: importing registers from a `.mbc` file is faster than adding them by hand. See [Modbus: Import registers from an MBC file](import-mbc-file.md).
+- Modbus: consecutive register addresses are read in a single packet. Gaps between addresses split the request and slow down the poll rate. See [Modbus: Optimize the poll rate](optimize-poll-rate.md).
 
 ## See also
 
-- [Reference: Register syntax](../reference/register-syntax.md)
+- [Reference: Data point syntax](../reference/register-syntax.md)

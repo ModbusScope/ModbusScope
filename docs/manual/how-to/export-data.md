@@ -10,7 +10,7 @@ This guide shows how to export data from a logging session as a CSV file or as a
 2. Choose a folder and enter a file name.
 3. Click **Save**.
 
-**Result:** A `.csv` file is written with one column for the timestamp and one column per register.
+**Result:** A `.csv` file is written with one column for the timestamp and one column per signal. See [Reference: CSV format](../reference/csv-format.md) for the quality columns.
 
 ## Export as image
 

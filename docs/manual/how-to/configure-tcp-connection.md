@@ -1,4 +1,4 @@
-# Configure a Modbus TCP connection
+# Modbus: Configure a TCP connection
 
 This guide shows how to add and configure a Modbus TCP connection in ModbusScope.
 
@@ -13,9 +13,9 @@ This guide shows how to add and configure a Modbus TCP connection in ModbusScope
 7. Leave **Keep Connection Persistent** on to keep the TCP socket open between poll cycles. This reduces connection overhead and is recommended for fast polling.
 8. Click **OK**.
 
-**Result:** The connection is saved. You can now link a device to it in the **Devices** page of the Settings dialog.
+**Result:** The connection is saved. You can now link a device to it in the **Devices** page of the Settings dialog: set **Protocol adapter** to the Modbus adapter, select this connection and set the **Slave ID**.
 
 ## See also
 
 - [Reference: Connection settings](../reference/connection-settings.md)
-- [Configure a Modbus RTU connection](configure-rtu-connection.md)
+- [Modbus: Configure an RTU connection](configure-rtu-connection.md)
