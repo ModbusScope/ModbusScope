@@ -30,6 +30,7 @@ ModbusScope documentation
    Open a CSV file <how-to/open-csv-file>
    Create CSV presets <how-to/create-csv-presets>
    Save and restore a project <how-to/save-restore-project>
+   Install an adapter license <how-to/install-license>
    Modbus: Configure a TCP connection <how-to/configure-tcp-connection>
    Modbus: Configure an RTU connection <how-to/configure-rtu-connection>
    Modbus: Import registers from an MBC file <how-to/import-mbc-file>
