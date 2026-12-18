@@ -20,6 +20,8 @@ A new license takes effect the next time the adapter is initialized, for example
 
 Limits vary by adapter and may change over time, so they are not listed here. See [modbusscope.com](https://modbusscope.com/) for current details. If your configuration exceeds what an adapter currently allows, ModbusScope shows a warning in the device settings and signals dialogs that points to **Help > About > Request License**.
 
+Some features also require a valid license. The [Modbus bridge](../reference/connection-settings.md#modbus-bridge) of the Modbus adapter is only available when a valid license is installed.
+
 ## See also
 
 - [Install an adapter license (how-to)](../how-to/install-license.md)
