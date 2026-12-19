@@ -213,6 +213,26 @@ void TestAboutDialog::licenseRejectionTextUnknownAndEmptyReason()
     QVERIFY(!AboutDialog::licenseRejectionText(invalid).endsWith(":"));
 }
 
+void TestAboutDialog::adapterBlockHtmlOmitsEmptyLicenseLine()
+{
+    AdapterLicenseInfo unknown;
+    const QString text = AboutDialog::adapterBlockHtml("<b>dummy</b>", unknown);
+
+    QVERIFY(text.contains("<b>dummy</b></p>"));
+    QVERIFY(!text.contains("<br/>"));
+}
+
+void TestAboutDialog::adapterBlockHtmlAddsLicenseLine()
+{
+    AdapterLicenseInfo notFound;
+    notFound.state = AdapterLicenseInfo::State::NotFound;
+    notFound.path = "C:/licenses/adapter.lic";
+    const QString text = AboutDialog::adapterBlockHtml("<b>modbus</b>", notFound);
+
+    QVERIFY(text.contains("<b>modbus</b><br/>"));
+    QVERIFY(text.contains("C:/licenses/adapter.lic"));
+}
+
 void TestAboutDialog::installLicenseFileCopiesToFreshDestination()
 {
     QTemporaryDir tempDir;

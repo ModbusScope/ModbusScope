@@ -53,6 +53,7 @@ private:
     void setAdapterInfo(SettingsModel* pSettingsModel);
     void setLibraryVersionInfo();
     static QString licenseInfoHtml(const AdapterLicenseInfo& license);
+    static QString adapterBlockHtml(const QString& headerHtml, const AdapterLicenseInfo& license);
 
     QString selectLicenseAdapter();
     void startLicenseInspection(const QString& adapterId, const QString& sourcePath);

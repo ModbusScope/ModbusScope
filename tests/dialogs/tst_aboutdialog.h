@@ -21,6 +21,8 @@ private slots:
     void licenseRejectionTextNotFound();
     void licenseRejectionTextEscapesHtml();
     void licenseRejectionTextUnknownAndEmptyReason();
+    void adapterBlockHtmlOmitsEmptyLicenseLine();
+    void adapterBlockHtmlAddsLicenseLine();
 
     void installLicenseFileCopiesToFreshDestination();
     void installLicenseFileCreatesMissingDirectories();

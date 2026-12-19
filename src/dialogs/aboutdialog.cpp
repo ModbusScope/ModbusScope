@@ -373,12 +373,31 @@ void AboutDialog::setAdapterInfo(SettingsModel* pSettingsModel)
             headerTxt += "<br/>" + tr("Code license: %1").arg(licenseId.toHtmlEscaped());
         }
 
-        blocks << QString("<p style=\"margin-top:8px;\">%1<br/>%2</p>")
-                    .arg(headerTxt, licenseInfoHtml(pAdapter->licenseInfo()));
+        blocks << adapterBlockHtml(headerTxt, pAdapter->licenseInfo());
     }
 
     _pUi->textAdapters->setHtml(blocks.join("<hr/>"));
     _pUi->textAdapters->setVisible(true);
+}
+
+/*!
+ * \brief Builds the HTML block for one adapter in the about dialog.
+ *
+ * The license line is only added when the adapter reports license information.
+ * \param headerHtml The already escaped adapter header (name, version, code license).
+ * \param license The license reported by the adapter.
+ * \return The adapter block as an HTML paragraph.
+ */
+QString AboutDialog::adapterBlockHtml(const QString& headerHtml, const AdapterLicenseInfo& license)
+{
+    QString content = headerHtml;
+    const QString licenseHtml = licenseInfoHtml(license);
+    if (!licenseHtml.isEmpty())
+    {
+        content += "<br/>" + licenseHtml;
+    }
+
+    return QString("<p style=\"margin-top:8px;\">%1</p>").arg(content);
 }
 
 //! \brief Build an HTML fragment describing an adapter's license state, with all
