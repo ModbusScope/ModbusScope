@@ -8,6 +8,7 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 * IEC 104 adapter is bundled alongside the Modbus adapter
 * Release packages include the license texts and third-party notices
 * The About dialog shows the software license of each adapter
+* The About dialog shows the company a license was issued to
 
 ### Fixed
 
@@ -17,6 +18,7 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 * The add signal form shows why the adapter rejected an address
 * Expression error messages show the expression as written instead of its internal representation
 * A stored connection without an id gets a free id instead of duplicating an existing one
+* The About dialog no longer shows an empty line for adapters without license information
 
 ### Changed
 

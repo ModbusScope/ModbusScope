@@ -39,6 +39,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.0
 
+      - uses: msys2/setup-msys2@v2.35.0
+        with:
+          msystem: UCRT64
+          release: false
+          update: true
+          install: mingw-w64-ucrt-x86_64-libsodium
+
       - name: Install Qt installer
         run: pip3 install aqtinstall==3.3.0
 
@@ -48,10 +55,6 @@ jobs:
         with:
           path: ${{ github.workspace }}\Qt
           key: ${{ runner.os }}-qt-build-${{ hashFiles('scripts/setup_windows.bat') }}
-
-      - name: Install libsodium
-        shell: cmd
-        run: C:\msys64\usr\bin\pacman.exe -S --noconfirm mingw-w64-x86_64-libsodium
 
       - name: Setup, build and deploy
         shell: cmd

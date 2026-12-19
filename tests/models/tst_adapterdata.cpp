@@ -978,7 +978,8 @@ void TestAdapterData::licenseInfoFromJsonParsesAllFields()
     json["state"] = "valid";
     json["path"] = "/tmp/a.lic";
     json["reason"] = "none";
-    json["customer"] = "ACME Corp";
+    json["customer"] = "Jane Doe";
+    json["company"] = "ACME Corp";
     json["email"] = "customer@example.com";
     json["licenseId"] = "LIC-2026-001";
     json["expires"] = "2027-01-01";
@@ -988,7 +989,8 @@ void TestAdapterData::licenseInfoFromJsonParsesAllFields()
     QCOMPARE(info.state, AdapterLicenseInfo::State::Valid);
     QCOMPARE(info.path, QStringLiteral("/tmp/a.lic"));
     QCOMPARE(info.reason, QStringLiteral("none"));
-    QCOMPARE(info.customer, QStringLiteral("ACME Corp"));
+    QCOMPARE(info.customer, QStringLiteral("Jane Doe"));
+    QCOMPARE(info.company, QStringLiteral("ACME Corp"));
     QCOMPARE(info.email, QStringLiteral("customer@example.com"));
     QCOMPARE(info.licenseId, QStringLiteral("LIC-2026-001"));
     QCOMPARE(info.expires, QStringLiteral("2027-01-01"));
@@ -1005,6 +1007,7 @@ void TestAdapterData::licenseInfoFromJsonMissingFields()
     QCOMPARE(info.state, AdapterLicenseInfo::State::Invalid);
     QCOMPARE(info.reason, QStringLiteral("signature mismatch"));
     QVERIFY(info.customer.isEmpty());
+    QVERIFY(info.company.isEmpty());
     QVERIFY(info.email.isEmpty());
     QVERIFY(info.licenseId.isEmpty());
     QVERIFY(info.expires.isEmpty());

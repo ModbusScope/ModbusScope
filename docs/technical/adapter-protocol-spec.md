@@ -412,6 +412,7 @@ license location, so the user can confirm who the license was issued to.
   "state": "valid | invalid | notFound",
   "reason": "<message>",
   "customer": "<name>",
+  "company": "<company>",
   "email": "<address>",
   "licenseId": "<id>",
   "expires": "<date>"
@@ -422,7 +423,7 @@ license location, so the user can confirm who the license was issued to.
 | --- | --- |
 | `state` | `valid` when the file passes verification, `invalid` when it does not, `notFound` when no file exists at `path` |
 | `reason` | Human-readable reason, present when `state` is `invalid` |
-| `customer`, `email`, `licenseId`, `expires` | License details, present when `state` is `valid`; `email` and `expires` are optional |
+| `customer`, `company`, `email`, `licenseId`, `expires` | License details, present when `state` is `valid`; `company`, `email` and `expires` are optional |
 
 **Errors:**
 

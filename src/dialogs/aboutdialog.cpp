@@ -373,12 +373,31 @@ void AboutDialog::setAdapterInfo(SettingsModel* pSettingsModel)
             headerTxt += "<br/>" + tr("Code license: %1").arg(licenseId.toHtmlEscaped());
         }
 
-        blocks << QString("<p style=\"margin-top:8px;\">%1<br/>%2</p>")
-                    .arg(headerTxt, licenseInfoHtml(pAdapter->licenseInfo()));
+        blocks << adapterBlockHtml(headerTxt, pAdapter->licenseInfo());
     }
 
     _pUi->textAdapters->setHtml(blocks.join("<hr/>"));
     _pUi->textAdapters->setVisible(true);
+}
+
+/*!
+ * \brief Builds the HTML block for one adapter in the about dialog.
+ *
+ * The license line is only added when the adapter reports license information.
+ * \param headerHtml The already escaped adapter header (name, version, code license).
+ * \param license The license reported by the adapter.
+ * \return The adapter block as an HTML paragraph.
+ */
+QString AboutDialog::adapterBlockHtml(const QString& headerHtml, const AdapterLicenseInfo& license)
+{
+    QString content = headerHtml;
+    const QString licenseHtml = licenseInfoHtml(license);
+    if (!licenseHtml.isEmpty())
+    {
+        content += "<br/>" + licenseHtml;
+    }
+
+    return QString("<p style=\"margin-top:8px;\">%1</p>").arg(content);
 }
 
 //! \brief Build an HTML fragment describing an adapter's license state, with all
@@ -389,8 +408,12 @@ QString AboutDialog::licenseInfoHtml(const AdapterLicenseInfo& license)
     {
     case AdapterLicenseInfo::State::Valid:
     {
-        QString txt =
-          tr("Licensed to %1, ID %2").arg(license.customer.toHtmlEscaped(), license.licenseId.toHtmlEscaped());
+        QString name = license.customer.toHtmlEscaped();
+        if (!license.company.isEmpty())
+        {
+            name += QString(" (%1)").arg(license.company.toHtmlEscaped());
+        }
+        QString txt = tr("Licensed to %1, ID %2").arg(name, license.licenseId.toHtmlEscaped());
         if (!license.email.isEmpty())
         {
             txt += QString(" &lt;%1&gt;").arg(license.email.toHtmlEscaped());
@@ -404,7 +427,7 @@ QString AboutDialog::licenseInfoHtml(const AdapterLicenseInfo& license)
     case AdapterLicenseInfo::State::Invalid:
         return tr("License invalid: %1").arg(license.reason.toHtmlEscaped());
     case AdapterLicenseInfo::State::NotFound:
-        return tr("No license found (searched %1)").arg(license.path.toHtmlEscaped());
+        return tr("No license found");
     case AdapterLicenseInfo::State::Unknown:
         return QString();
     }
@@ -425,6 +448,10 @@ QString AboutDialog::licensePreviewText(const AdapterLicenseInfo& license, bool 
     QStringList lines;
     lines << tr("This license was issued to:");
     lines << tr("Customer: %1").arg(license.customer.toHtmlEscaped());
+    if (!license.company.isEmpty())
+    {
+        lines << tr("Company: %1").arg(license.company.toHtmlEscaped());
+    }
     if (!license.email.isEmpty())
     {
         lines << tr("Email: %1").arg(license.email.toHtmlEscaped());

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The `adapter.initialize`, `adapter.describe` and `adapter.inspectLicense` license object reports `company` and `terms` from the signed license, so the host can show whom a license belongs to and under which terms
+
+### Changed
+
+- **Breaking:** Only v2 licenses are accepted; v1 (beta) licenses are reported invalid and must be reissued
+- **Breaking:** The Modbus gateway is renamed to Modbus bridge. The connection fields `gatewayEnabled`/`gatewayHost`/`gatewayPort` become `bridgeEnabled`/`bridgeHost`/`bridgePort`, and `adapter.describe` `capabilities.gateway` becomes `capabilities.bridge`
+- The Modbus bridge serves concurrent clients instead of answering a request with `ServerDeviceBusy` (0x06) while another is in flight
+- `adapter.inspectLicense` details come from the signed license `payload` only; the unsigned `display` object is never read
+
 ## v0.0.6 - 03/11/2026
 
 ### Added
