@@ -427,7 +427,7 @@ QString AboutDialog::licenseInfoHtml(const AdapterLicenseInfo& license)
     case AdapterLicenseInfo::State::Invalid:
         return tr("License invalid: %1").arg(license.reason.toHtmlEscaped());
     case AdapterLicenseInfo::State::NotFound:
-        return tr("No license found (searched %1)").arg(license.path.toHtmlEscaped());
+        return tr("No license found");
     case AdapterLicenseInfo::State::Unknown:
         return QString();
     }
