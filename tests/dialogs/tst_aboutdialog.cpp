@@ -230,7 +230,7 @@ void TestAboutDialog::adapterBlockHtmlAddsLicenseLine()
     const QString text = AboutDialog::adapterBlockHtml("<b>modbus</b>", notFound);
 
     QVERIFY(text.contains("<b>modbus</b><br/>"));
-    QVERIFY(text.contains("C:/licenses/adapter.lic"));
+    QVERIFY(text.contains("No license found"));
 }
 
 void TestAboutDialog::installLicenseFileCopiesToFreshDestination()
