@@ -144,6 +144,7 @@ AdapterLicenseInfo AdapterLicenseInfo::fromJson(const QJsonObject& json)
     info.path = json.value("path").toString();
     info.reason = json.value("reason").toString();
     info.customer = json.value("customer").toString();
+    info.company = json.value("company").toString();
     info.email = json.value("email").toString();
     info.licenseId = json.value("licenseId").toString();
     info.expires = json.value("expires").toString();

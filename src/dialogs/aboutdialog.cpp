@@ -389,8 +389,12 @@ QString AboutDialog::licenseInfoHtml(const AdapterLicenseInfo& license)
     {
     case AdapterLicenseInfo::State::Valid:
     {
-        QString txt =
-          tr("Licensed to %1, ID %2").arg(license.customer.toHtmlEscaped(), license.licenseId.toHtmlEscaped());
+        QString name = license.customer.toHtmlEscaped();
+        if (!license.company.isEmpty())
+        {
+            name += QString(" (%1)").arg(license.company.toHtmlEscaped());
+        }
+        QString txt = tr("Licensed to %1, ID %2").arg(name, license.licenseId.toHtmlEscaped());
         if (!license.email.isEmpty())
         {
             txt += QString(" &lt;%1&gt;").arg(license.email.toHtmlEscaped());
@@ -425,6 +429,10 @@ QString AboutDialog::licensePreviewText(const AdapterLicenseInfo& license, bool 
     QStringList lines;
     lines << tr("This license was issued to:");
     lines << tr("Customer: %1").arg(license.customer.toHtmlEscaped());
+    if (!license.company.isEmpty())
+    {
+        lines << tr("Company: %1").arg(license.company.toHtmlEscaped());
+    }
     if (!license.email.isEmpty())
     {
         lines << tr("Email: %1").arg(license.email.toHtmlEscaped());

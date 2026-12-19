@@ -8,6 +8,7 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 * IEC 104 adapter is bundled alongside the Modbus adapter
 * Release packages include the license texts and third-party notices
 * The About dialog shows the software license of each adapter
+* The About dialog shows the company a license was issued to
 
 ### Fixed
 

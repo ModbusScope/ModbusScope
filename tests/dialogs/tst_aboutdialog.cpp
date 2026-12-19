@@ -102,13 +102,15 @@ void TestAboutDialog::licensePreviewTextShowsAllFields()
 {
     AdapterLicenseInfo license;
     license.state = AdapterLicenseInfo::State::Valid;
-    license.customer = "ACME Corp";
+    license.customer = "Jane Doe";
+    license.company = "ACME Corp";
     license.email = "customer@example.com";
     license.licenseId = "LIC-2026-001";
     license.expires = "2027-01-01";
 
     const QString text = AboutDialog::licensePreviewText(license, false);
 
+    QVERIFY(text.contains("Jane Doe"));
     QVERIFY(text.contains("ACME Corp"));
     QVERIFY(text.contains("customer@example.com"));
     QVERIFY(text.contains("LIC-2026-001"));
@@ -121,6 +123,7 @@ void TestAboutDialog::licensePreviewTextEscapesHtml()
     AdapterLicenseInfo license;
     license.state = AdapterLicenseInfo::State::Valid;
     license.customer = "<b>Evil</b> & Co";
+    license.company = "<s>Shady</s>";
     license.email = "<x@y.z>";
     license.licenseId = "<i>1</i>";
     license.expires = "<u>never</u>";
@@ -128,6 +131,8 @@ void TestAboutDialog::licensePreviewTextEscapesHtml()
     const QString text = AboutDialog::licensePreviewText(license, false);
 
     QVERIFY(!text.contains("<b>Evil</b>"));
+    QVERIFY(!text.contains("<s>Shady</s>"));
+    QVERIFY(text.contains("&lt;s&gt;Shady&lt;/s&gt;"));
     QVERIFY(!text.contains("<i>1</i>"));
     QVERIFY(!text.contains("<u>never</u>"));
     QVERIFY(text.contains("&lt;b&gt;Evil&lt;/b&gt; &amp; Co"));
@@ -144,6 +149,7 @@ void TestAboutDialog::licensePreviewTextOmitsOptionalFields()
 
     QVERIFY(text.contains("ACME Corp"));
     QVERIFY(text.contains("LIC-2026-001"));
+    QVERIFY(!text.contains("Company:"));
     QVERIFY(!text.contains("Email"));
     QVERIFY(!text.contains("Expires"));
 }

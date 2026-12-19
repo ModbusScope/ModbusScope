@@ -32,6 +32,7 @@ struct AdapterLicenseInfo
     QString path;
     QString reason;
     QString customer;
+    QString company;
     QString email;
     QString licenseId;
     QString expires;
