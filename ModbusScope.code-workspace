@@ -39,7 +39,7 @@
 					"environment": [
 						{
 							"name": "PATH",
-							"value": "${env:PATH};${command:qt-cpp.qtDir}"
+							"value": "${command:qt-cpp.qtDir};${env:PATH}"
 						},
 						{
 							"name": "QT_QPA_PLATFORM_PLUGIN_PATH",
