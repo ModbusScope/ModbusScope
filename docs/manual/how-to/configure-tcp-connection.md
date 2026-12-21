@@ -9,6 +9,9 @@ This guide shows how to add and configure a Modbus TCP connection in ModbusScope
 3. Set **Connection Type** to `TCP`.
 4. Enter the **IP Address** of the Modbus TCP slave (IPv4 only, e.g. `192.168.1.10`).
 5. Enter the **TCP Port** number (default Modbus port is `502`).
+
+   ![Modbus TCP connection settings](<../_static/user_manual/settings_connection_modbus_TCP.png>)
+
 6. Set **Timeout (ms)** to the maximum time in milliseconds to wait for a response before giving up.
 7. Leave **Keep Connection Persistent** on to keep the TCP socket open between poll cycles. This reduces connection overhead and is recommended for fast polling.
 8. Click **OK**.

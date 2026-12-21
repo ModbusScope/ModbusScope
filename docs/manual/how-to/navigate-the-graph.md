@@ -10,6 +10,9 @@ The most useful setup for watching data in real time is a sliding x-axis combine
 
 1. In the **Scale options** panel, under **X-axis**, select **Sliding window**.
 2. Set the interval (in seconds) to the time range you want visible — for example `60` for the last minute.
+
+   ![Graph with a 60-second sliding window](<../_static/user_manual/logging_session.png>)
+
 3. On the **Y1 axis** tab, select **Window auto-scale**.
 
 The graph now scrolls forward as new samples arrive, and the y-axis rescales to the values visible in the current window.

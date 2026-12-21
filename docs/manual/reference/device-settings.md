@@ -15,6 +15,8 @@ A device represents one addressable unit on a connection, for example a Modbus s
 
 ## Modbus
 
+![Modbus device settings](<../_static/user_manual/settings_device_modbus.png>)
+
 | Setting | Type | Default | Description |
 | --- | --- | --- | --- |
 | Slave ID | Integer 1–247 | `1` | Modbus unit address of the slave |
@@ -24,6 +26,8 @@ A device represents one addressable unit on a connection, for example a Modbus s
 The response timeout is set on the connection, see [Connection settings](connection-settings.md).
 
 ## IEC 104
+
+![IEC 104 device settings](<../_static/user_manual/settings_device_iec104.png>)
 
 | Setting | Type | Default | Description |
 | --- | --- | --- | --- |

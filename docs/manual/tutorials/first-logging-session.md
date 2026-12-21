@@ -21,23 +21,32 @@ If your device uses different values, substitute them at each step.
 3. Set **Connection Type** to `TCP`.
 4. Set **IP Address** to `192.168.1.10`.
 5. Set **TCP Port** to `502`.
+
+   ![Modbus connection settings](<../_static/user_manual/settings_connection_modbus_TCP.png>)
+
 6. Leave **Timeout (ms)** at the default.
 
-## Step 2 — Add a device
+## Step 2 — Configure the device
 
-1. In the Settings dialog, open the **Devices** page.
-2. Click the **+** button next to the device tabs.
+1. In the Settings dialog, open the **Devices** page. A first device is already there.
+2. Select the **Device 1** tab.
 3. Set **Name** to `My device`.
 4. Set **Protocol adapter** to the Modbus adapter and set **Connection** to the connection you just configured.
 5. Set **Slave ID** to `1` (the Modbus slave ID of the device).
+
+   ![Modbus device settings](<../_static/user_manual/settings_device_modbus.png>)
+
 6. Click **OK**.
 
 ## Step 3 — Add signals
 
 1. Click **Signals** in the toolbar.
-2. In the panel on the right, set the name to `Signal 1` and select the device you just created.
+2. In the panel on the right, set the name to `Signal 1` and select `My device`.
 3. Fill in the address fields for holding register 0 (`40001` in Modicon notation). The **Expression** section shows `${h0}`.
 4. Click **Add to table**. The panel keeps the device and the address fields.
+
+   ![Signals dialog](<../_static/user_manual/add_register_dialog.png>)
+
 5. Change the name to `Signal 2` and the address to 1, then click **Add to table**.
 6. Change the name to `Signal 3` and the address to 2, then click **Add to table**.
 7. Click **OK**.
@@ -59,6 +68,8 @@ The **Scale options** panel at the bottom of the window controls how the axes sc
 1. Under **X-axis**, select **Sliding window** and set the interval to `60` seconds.
 
    The graph now shows only the last 60 seconds of data, scrolling forward as new samples arrive.
+
+   ![Graph with a 60-second sliding window](<../_static/user_manual/logging_session.png>)
 
 2. On the **Y1 axis** tab, select **Window auto-scale**.
 

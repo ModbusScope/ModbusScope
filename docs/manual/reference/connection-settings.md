@@ -25,6 +25,8 @@ Page **Connections [modbus]**.
 
 Visible when **Connection Type** is `TCP`.
 
+![Modbus TCP connection settings](<../_static/user_manual/settings_connection_modbus_TCP.png>)
+
 | Setting | Type | Example | Description |
 | --- | --- | --- | --- |
 | IP Address | IPv4 string | `192.168.1.10` | Address of the Modbus TCP slave |
@@ -33,6 +35,8 @@ Visible when **Connection Type** is `TCP`.
 ### Serial settings
 
 Visible when **Connection Type** is `Serial`.
+
+![Modbus serial connection settings](<../_static/user_manual/settings_connection_modbus_Serial.png>)
 
 | Setting | Type | Example | Description |
 | --- | --- | --- | --- |
@@ -45,6 +49,8 @@ Visible when **Connection Type** is `Serial`.
 ## IEC 104
 
 Page **Connections [iec104]**. An IEC 104 connection is always TCP.
+
+![IEC 104 connection settings](<../_static/user_manual/settings_connection_iec104.png>)
 
 | Setting | Type | Default | Description |
 | --- | --- | --- | --- |

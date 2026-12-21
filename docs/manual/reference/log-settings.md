@@ -2,6 +2,8 @@
 
 Open via **Project > Settings...** and select the **Log** page.
 
+![Log settings](<../_static/user_manual/settings_log.png>)
+
 ## Settings
 
 | Setting | Type | Default | Description |

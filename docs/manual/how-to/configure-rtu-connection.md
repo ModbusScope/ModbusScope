@@ -12,6 +12,9 @@ This guide shows how to add and configure a Modbus RTU (serial) connection in Mo
 6. Set **Parity** to match the device (`None`, `Even`, or `Odd`).
 7. Set **Data Bits** to match the device (typically `8`).
 8. Set **Stop Bits** to match the device (typically `1` or `2`).
+
+   ![Modbus serial connection settings](<../_static/user_manual/settings_connection_modbus_Serial.png>)
+
 9. Set **Timeout (ms)** to the maximum time in milliseconds to wait for a response.
 10. Click **OK**.
 
