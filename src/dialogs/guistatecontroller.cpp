@@ -51,6 +51,7 @@ void GuiStateController::updateGuiState()
         _actions.pOpenDataFile->setEnabled(true);
         _actions.pImportFromMbcFile->setEnabled(_pSettingsModel->isMbcCompatible());
         _actions.pOpenProjectFile->setEnabled(true);
+        _actions.pRecentProjects->setEnabled(true);
         _actions.pSaveDataFile->setEnabled(false);
         _actions.pExportImage->setEnabled(false);
         _actions.pSaveProjectFileAs->setEnabled(true);
@@ -73,6 +74,7 @@ void GuiStateController::updateGuiState()
         _actions.pOpenDataFile->setEnabled(false);
         _actions.pImportFromMbcFile->setEnabled(false);
         _actions.pOpenProjectFile->setEnabled(false);
+        _actions.pRecentProjects->setEnabled(false);
         _actions.pSaveDataFile->setEnabled(false);
         _actions.pSaveProjectFileAs->setEnabled(false);
         _actions.pSaveProjectFile->setEnabled(false);
@@ -90,6 +92,7 @@ void GuiStateController::updateGuiState()
         _actions.pOpenDataFile->setEnabled(true);
         _actions.pImportFromMbcFile->setEnabled(_pSettingsModel->isMbcCompatible());
         _actions.pOpenProjectFile->setEnabled(true);
+        _actions.pRecentProjects->setEnabled(true);
         _actions.pSaveDataFile->setEnabled(true);
         _actions.pSaveProjectFileAs->setEnabled(true);
         _actions.pExportImage->setEnabled(true);
@@ -118,6 +121,7 @@ void GuiStateController::updateGuiState()
         _actions.pOpenDataFile->setEnabled(true);
         _actions.pImportFromMbcFile->setEnabled(_pSettingsModel->isMbcCompatible());
         _actions.pOpenProjectFile->setEnabled(true);
+        _actions.pRecentProjects->setEnabled(true);
 
         _actions.pSaveDataFile->setEnabled(false);
         _actions.pSaveProjectFileAs->setEnabled(false);

@@ -23,6 +23,7 @@ void TestGuiStateController::init()
     _pOpenDataFile = new QAction(this);
     _pImportFromMbcFile = new QAction(this);
     _pOpenProjectFile = new QAction(this);
+    _pRecentProjects = new QAction(this);
     _pSaveDataFile = new QAction(this);
     _pExportImage = new QAction(this);
     _pSaveProjectFileAs = new QAction(this);
@@ -38,6 +39,7 @@ void TestGuiStateController::init()
         .pOpenDataFile = _pOpenDataFile,
         .pImportFromMbcFile = _pImportFromMbcFile,
         .pOpenProjectFile = _pOpenProjectFile,
+        .pRecentProjects = _pRecentProjects,
         .pSaveDataFile = _pSaveDataFile,
         .pExportImage = _pExportImage,
         .pSaveProjectFileAs = _pSaveProjectFileAs,
@@ -75,6 +77,8 @@ void TestGuiStateController::cleanup()
     _pImportFromMbcFile = nullptr;
     delete _pOpenProjectFile;
     _pOpenProjectFile = nullptr;
+    delete _pRecentProjects;
+    _pRecentProjects = nullptr;
     delete _pSaveDataFile;
     _pSaveDataFile = nullptr;
     delete _pExportImage;
@@ -91,6 +95,7 @@ void TestGuiStateController::cleanup()
 
 void TestGuiStateController::initState()
 {
+    _pGuiModel->setGuiState(GuiState::STARTED);
     _pGuiModel->setGuiState(GuiState::INIT);
 
     QVERIFY(!_pStop->isEnabled());
@@ -99,6 +104,7 @@ void TestGuiStateController::initState()
     QVERIFY(_pStart->isEnabled());
     QVERIFY(_pOpenDataFile->isEnabled());
     QVERIFY(_pOpenProjectFile->isEnabled());
+    QVERIFY(_pRecentProjects->isEnabled());
     QVERIFY(!_pSaveDataFile->isEnabled());
     QVERIFY(!_pExportImage->isEnabled());
     QVERIFY(_pSaveProjectFileAs->isEnabled());
@@ -118,6 +124,7 @@ void TestGuiStateController::startedState()
     QVERIFY(!_pOpenDataFile->isEnabled());
     QVERIFY(!_pImportFromMbcFile->isEnabled());
     QVERIFY(!_pOpenProjectFile->isEnabled());
+    QVERIFY(!_pRecentProjects->isEnabled());
     QVERIFY(!_pSaveDataFile->isEnabled());
     QVERIFY(!_pSaveProjectFileAs->isEnabled());
     QVERIFY(!_pSaveProjectFile->isEnabled());
@@ -128,6 +135,7 @@ void TestGuiStateController::startedState()
 
 void TestGuiStateController::stoppedStateNoProject()
 {
+    _pGuiModel->setGuiState(GuiState::STARTED);
     _pGuiModel->setGuiState(GuiState::STOPPED);
 
     QVERIFY(!_pStop->isEnabled());
@@ -137,6 +145,7 @@ void TestGuiStateController::stoppedStateNoProject()
     QVERIFY(_pOpenDataFile->isEnabled());
     QVERIFY(!_pImportFromMbcFile->isEnabled());
     QVERIFY(_pOpenProjectFile->isEnabled());
+    QVERIFY(_pRecentProjects->isEnabled());
     QVERIFY(_pSaveDataFile->isEnabled());
     QVERIFY(_pSaveProjectFileAs->isEnabled());
     QVERIFY(_pExportImage->isEnabled());
@@ -160,6 +169,7 @@ void TestGuiStateController::dataLoadedState()
 {
     _pDataParserModel->setDataFilePath("/tmp/data.csv");
 
+    _pGuiModel->setGuiState(GuiState::STARTED);
     _pGuiModel->setGuiState(GuiState::DATA_LOADED);
 
     QVERIFY(!_pStop->isEnabled());
@@ -168,6 +178,7 @@ void TestGuiStateController::dataLoadedState()
     QVERIFY(_pOpenDataFile->isEnabled());
     QVERIFY(!_pImportFromMbcFile->isEnabled());
     QVERIFY(_pOpenProjectFile->isEnabled());
+    QVERIFY(_pRecentProjects->isEnabled());
 
     QVERIFY(!_pSaveDataFile->isEnabled());
     QVERIFY(!_pSaveProjectFileAs->isEnabled());

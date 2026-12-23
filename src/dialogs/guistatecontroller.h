@@ -18,6 +18,7 @@ struct GuiStateActions
     QAction* pOpenDataFile = nullptr;
     QAction* pImportFromMbcFile = nullptr;
     QAction* pOpenProjectFile = nullptr;
+    QAction* pRecentProjects = nullptr;
     QAction* pSaveDataFile = nullptr;
     QAction* pExportImage = nullptr;
     QAction* pSaveProjectFileAs = nullptr;

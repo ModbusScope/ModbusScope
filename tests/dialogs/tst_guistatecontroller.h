@@ -38,6 +38,7 @@ private:
     QAction* _pOpenDataFile = nullptr;
     QAction* _pImportFromMbcFile = nullptr;
     QAction* _pOpenProjectFile = nullptr;
+    QAction* _pRecentProjects = nullptr;
     QAction* _pSaveDataFile = nullptr;
     QAction* _pExportImage = nullptr;
     QAction* _pSaveProjectFileAs = nullptr;

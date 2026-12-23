@@ -35,7 +35,9 @@ Related: `architecture_review.md` (AR), `multi-device-coherence-audit.md` (MD), 
 | B2 | **[DONE]** Opening a data file rewrites the configured log file with headers but no samples. If the opened file is that log, its data on disk is lost. | `datafilehandler.cpp`, `graphview.cpp:314`, `mainwindow.cpp:262` | Same fix as B1. |
 | B3 | Start after loading a data file removes all signals, then fails because there are none. A test expects this. | `scopecontroller.cpp:130` | Disable Start in `DATA_LOADED`, or define what it should do. |
 | B4 | `readData` has no timeout. An adapter that never answers stops logging without an error (MD F14). | `adapterclient.cpp:140`, `adapterpoll.cpp` | Add a timeout and mark its data points Invalid. |
-| B5 | The recent projects menu stays enabled during a session. Opening one replaces the signals and log settings and sets the state to `STOPPED`, while polling continues. It can also overwrite the log file configured in that project. | `guistatecontroller.cpp:66`, `mainwindow.cpp:599`, `projectfilehandler.cpp:74` | Disable the menu while `STARTED` and guard `openFile()`/`openProjectFile()`. |
+| B5 | **[DONE]** The recent projects menu stays enabled during a session. Opening one replaces the signals and log settings and sets the state to `STOPPED`, while polling continues. It can also overwrite the log file configured in that project. | `guistatecontroller.cpp:66`, `mainwindow.cpp:599`, `projectfilehandler.cpp:74` | The menu is disabled while `STARTED`. Guards in the open functions themselves: see P1. |
+| B6 | Help > Quick Start can load the demo data file during a session. That replaces the signals and sets the state to `DATA_LOADED`, which disables Stop while polling continues. | `mainwindow.cpp:433`, `scopecontroller.cpp:323` | Refuse in `ScopeController::openFile()` during a session, with an error message. |
+| B7 | `MostRecentMenu` creates its actions without a parent, so they leak each time the menu is rebuilt. | `mostrecentmenu.cpp:24` | Pass the menu as parent. |
 
 ### Tests and documentation
 
@@ -48,7 +50,7 @@ Related: `architecture_review.md` (AR), `multi-device-coherence-audit.md` (MD), 
 
 | ID | Concern | Where | To decide or check |
 |---|---|---|---|
-| P1 | `start()` and `openFile()` do not check for a running session. They rely on their callers. | `scopecontroller.cpp` | B5 is one UI path that bypasses them. Where should the guard live? |
+| P1 | `start()` and `openFile()` do not check for a running session. They rely on their callers. | `scopecontroller.cpp` | B5 was one UI path that got past them, B6 is another. Should `openFile()` and `openProjectFile()` refuse during a session? |
 | P2 | Session state lives in both `GuiModel::guiState` and `AdapterPoll`'s poll state, and could diverge. | `guimodel.h`, `adapterpoll.h` | Should the session layer own the state? |
 | P3 | `onRegisterDataReady()` relies on direct signal connections for its order (plot, legend, stats). | `scopecontroller.cpp` | Likely solved by A1. |
 | P4 | One failing adapter stops the session for all adapters (MD F15). | `adapterhub.cpp`, `adapterpoll.cpp` | Intended policy, or continue with the others? |
@@ -61,6 +63,6 @@ Related: `architecture_review.md` (AR), `multi-device-coherence-audit.md` (MD), 
 1. B1 and B2: they can destroy user data. [DONE]
 2. A3 and T1: a safety net for the session layer.
 3. A1 and A2: move data recording out of the view.
-4. B4 and B5: read timeout, and no project loading during a session.
+4. B4 and B6: read timeout, and no file loading during a session.
 5. A4, A7 and A8, then A9: separate core from UI and let the build enforce it.
 6. The rest, when working in the affected code.
