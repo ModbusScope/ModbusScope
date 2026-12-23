@@ -46,6 +46,7 @@ private:
 
     } registerProperty;
 
+    bool isLogFileInUse() const;
     void flushExportBuffer();
     void exportDataHeader();
     QStringList constructDataHeader(bool bDuringLog);
@@ -62,6 +63,7 @@ private:
 
     QStringList _dataExportBuffer;
     quint64 lastLogTime;
+    bool _bSessionActive = false;
 
     static const quint64 _cLogBufferTimeout = 1000; /* in milliseconds */
     static const quint32 _cLogChunkLineCount = 1000;

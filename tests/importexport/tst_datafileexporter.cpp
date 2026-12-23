@@ -62,6 +62,27 @@ QStringList exportToLines(const QString& path, GraphDataModel& graphDataModel)
     return lines;
 }
 
+//! Content of a log file that must survive
+const QByteArray cPreviousLog("previous log\n");
+
+//! Replaces the content of the file at \a path with \a content
+bool writeFile(const QString& path, const QByteArray& content)
+{
+    QFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(content) == content.size();
+}
+
+//! Returns the content of the file at \a path
+QByteArray readFile(const QString& path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+    {
+        return QByteArray();
+    }
+    return file.readAll();
+}
+
 } // namespace
 
 void TestDataFileExporter::exportContainsQualityColumns()
@@ -121,6 +142,110 @@ void TestDataFileExporter::exportRoundTripKeepsQuality()
     QCOMPARE(fileData.timeRow, cTimestamps);
     QCOMPARE(fileData.dataRows, QList<QList<double> >() << cValuesTemp << cValuesPress);
     QVERIFY(fileData.qualityRows == (QList<QList<Quality> >() << cQualitiesTemp << cQualitiesPress));
+}
+
+void TestDataFileExporter::rewriteOutsideSessionKeepsLogFile()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath("log.csv");
+    QVERIFY(writeFile(path, cPreviousLog));
+
+    SettingsModel settingsModel;
+    settingsModel.setWriteDuringLog(true);
+    settingsModel.setWriteDuringLogFile(path);
+    CommunicationStatsModel communicationStatsModel;
+    NoteModel noteModel;
+    GraphDataModel graphDataModel;
+    DataFileExporter exporter(&settingsModel, &graphDataModel, &communicationStatsModel, &noteModel);
+
+    /* Opening a data file adds its signals before their samples */
+    graphDataModel.add(QStringList() << "Temp" << "Press");
+    exporter.rewriteDataFile();
+
+    QCOMPARE(readFile(path), cPreviousLog);
+}
+
+void TestDataFileExporter::rewriteAfterSessionKeepsLogFile()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath("log.csv");
+
+    SettingsModel settingsModel;
+    settingsModel.setWriteDuringLog(true);
+    settingsModel.setWriteDuringLogFile(path);
+    CommunicationStatsModel communicationStatsModel;
+    NoteModel noteModel;
+    GraphDataModel graphDataModel;
+    fillGraphDataModel(graphDataModel);
+    DataFileExporter exporter(&settingsModel, &graphDataModel, &communicationStatsModel, &noteModel);
+
+    exporter.enableExporterDuringLog();
+    const qsizetype headerLineCount = readFile(path).count('\n');
+    exporter.exportDataLine(0, { 21.5, 1.5 }, { Quality{}, Quality{} });
+    exporter.disableExporterDuringLog();
+
+    const QByteArray sessionLog = readFile(path);
+    QCOMPARE(sessionLog.count('\n'), headerLineCount + 1);
+
+    graphDataModel.clear();
+    graphDataModel.add(QStringList() << "Other");
+    exporter.rewriteDataFile();
+
+    QCOMPARE(readFile(path), sessionLog);
+}
+
+void TestDataFileExporter::rewriteWithLoggingDisabledKeepsLogFile()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath("log.csv");
+
+    SettingsModel settingsModel;
+    settingsModel.setWriteDuringLog(true);
+    settingsModel.setWriteDuringLogFile(path);
+    CommunicationStatsModel communicationStatsModel;
+    NoteModel noteModel;
+    GraphDataModel graphDataModel;
+    fillGraphDataModel(graphDataModel);
+    DataFileExporter exporter(&settingsModel, &graphDataModel, &communicationStatsModel, &noteModel);
+
+    /* A write error switches logging to file off in the middle of a session */
+    exporter.enableExporterDuringLog();
+    settingsModel.setWriteDuringLog(false);
+    QVERIFY(writeFile(path, cPreviousLog));
+
+    exporter.rewriteDataFile();
+    exporter.disableExporterDuringLog();
+    QCOMPARE(readFile(path), cPreviousLog);
+
+    /* Enabling logging again after the session must not make the file writable */
+    settingsModel.setWriteDuringLog(true);
+    exporter.rewriteDataFile();
+    QCOMPARE(readFile(path), cPreviousLog);
+}
+
+void TestDataFileExporter::rewriteDuringSessionWritesSamples()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath("log.csv");
+
+    SettingsModel settingsModel;
+    settingsModel.setWriteDuringLog(true);
+    settingsModel.setWriteDuringLogFile(path);
+    CommunicationStatsModel communicationStatsModel;
+    NoteModel noteModel;
+    GraphDataModel graphDataModel;
+    fillGraphDataModel(graphDataModel);
+    DataFileExporter exporter(&settingsModel, &graphDataModel, &communicationStatsModel, &noteModel);
+
+    exporter.enableExporterDuringLog();
+    const qsizetype headerLineCount = readFile(path).count('\n');
+    exporter.rewriteDataFile();
+
+    QCOMPARE(readFile(path).count('\n'), headerLineCount + cTimestamps.size());
 }
 
 QTEST_GUILESS_MAIN(TestDataFileExporter)

@@ -261,10 +261,7 @@ void ScopeController::stop()
     _pAdapterPoll->stopCommunication();
     _pCommunicationStats->stop();
 
-    if (_pSettingsModel->writeDuringLog())
-    {
-        _pDataFileHandler->disableExporterDuringLog();
-    }
+    _pDataFileHandler->disableExporterDuringLog();
 
     _pGuiModel->setGuiState(GuiState::STOPPED);
 }

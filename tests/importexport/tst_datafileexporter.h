@@ -10,6 +10,10 @@ class TestDataFileExporter : public QObject
 private slots:
     void exportContainsQualityColumns();
     void exportRoundTripKeepsQuality();
+    void rewriteOutsideSessionKeepsLogFile();
+    void rewriteAfterSessionKeepsLogFile();
+    void rewriteWithLoggingDisabledKeepsLogFile();
+    void rewriteDuringSessionWritesSamples();
 };
 
 #endif // TST_DATAFILEEXPORTER_H

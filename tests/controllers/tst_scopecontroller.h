@@ -24,6 +24,7 @@ private slots:
     void startWithDeviceOwnedByUnavailableAdapterEmitsError();
     void startFromDataLoadedResetsSession();
     void clearEmitsDataClearedAndResets();
+    void clearAndColorChangeWithoutSessionKeepLogFile();
     void openFileSetsLastDir();
     void openMbcIncompatibleEmitsError();
     void stopSetsStoppedState();

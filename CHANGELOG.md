@@ -12,6 +12,7 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 
 ### Fixed
 
+* The log file of an earlier session is only replaced when a new session starts with logging to file enabled; opening a data file, changing signals or colors, or clearing data no longer overwrites it
 * An address the adapter rejects in the add signal form no longer stops the adapter
 * Compose expression no longer accepts an expression with a syntax error or an unknown device; an expression that mixes `.` and `,` as decimal separator is now reported as a syntax error
 * The add signal form shows why the adapter rejected an address

@@ -11,9 +11,11 @@
 #include "models/settingsmodel.h"
 #include "util/graphindex.h"
 
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 using GuiState = GuiModel::GuiState;
@@ -166,6 +168,28 @@ void TestScopeController::clearEmitsDataClearedAndResets()
     QCOMPARE(_pNoteModel->size(), 0);
     QCOMPARE(_pGuiModel->xAxisScalingMode(), AxisMode::SCALE_AUTO);
     QCOMPARE(spy.count(), 1);
+}
+
+void TestScopeController::clearAndColorChangeWithoutSessionKeepLogFile()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+
+    const QByteArray previousLog("previous log\n");
+    QFile logFile(dir.filePath(QStringLiteral("log.csv")));
+    QVERIFY(logFile.open(QIODevice::WriteOnly));
+    QCOMPARE(logFile.write(previousLog), previousLog.size());
+    logFile.close();
+
+    _pSettingsModel->setWriteDuringLog(true);
+    _pSettingsModel->setWriteDuringLogFile(logFile.fileName());
+    _pGraphDataModel->add();
+
+    _pController->clear();
+    _pGraphDataModel->setColor(GraphIdx(0), QColor(Qt::red));
+
+    QVERIFY(logFile.open(QIODevice::ReadOnly));
+    QCOMPARE(logFile.readAll(), previousLog);
 }
 
 void TestScopeController::openFileSetsLastDir()

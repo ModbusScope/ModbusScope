@@ -27,8 +27,13 @@ DataFileExporter::~DataFileExporter()
 {
 }
 
+/*!
+ * \brief Starts a new log file for a logging session.
+ */
 void DataFileExporter::enableExporterDuringLog()
 {
+    _bSessionActive = true;
+
     _dataExportBuffer.clear();
     lastLogTime = QDateTime::currentMSecsSinceEpoch();
 
@@ -38,9 +43,17 @@ void DataFileExporter::enableExporterDuringLog()
     exportDataHeader();
 }
 
+/*!
+ * \brief Writes the remaining buffered lines and releases the log file at the end of a logging session.
+ */
 void DataFileExporter::disableExporterDuringLog()
 {
-    flushExportBuffer();
+    if (isLogFileInUse())
+    {
+        flushExportBuffer();
+    }
+
+    _bSessionActive = false;
 }
 
 /*!
@@ -65,12 +78,21 @@ void DataFileExporter::exportDataLine(double timeData, QList<double> dataValues,
     }
 }
 
+/*!
+ * \brief Rewrites the log file of the active logging session from the graph data model.
+ *
+ * Does nothing outside a logging session or when writing during logging is disabled, so the log
+ * file of an earlier session is kept.
+ */
 void DataFileExporter::rewriteDataFile(void)
 {
-    _dataExportBuffer.clear();
-    lastLogTime = QDateTime::currentMSecsSinceEpoch();
+    if (isLogFileInUse())
+    {
+        _dataExportBuffer.clear();
+        lastLogTime = QDateTime::currentMSecsSinceEpoch();
 
-    exportDataFile(_pSettingsModel->writeDuringLogFile());
+        exportDataFile(_pSettingsModel->writeDuringLogFile());
+    }
 }
 
 void DataFileExporter::exportDataFile(QString dataFile)
@@ -247,6 +269,14 @@ bool DataFileExporter::updateNoteLines(QString dataFile)
         Util::showError(tr("Update notes in data file (%1) failed").arg(dataFile));
         return false;
     }
+}
+
+/*!
+ * \brief Returns whether the active logging session is writing to the log file.
+ */
+bool DataFileExporter::isLogFileInUse() const
+{
+    return _bSessionActive && _pSettingsModel->writeDuringLog();
 }
 
 void DataFileExporter::flushExportBuffer()
