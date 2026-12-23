@@ -34,7 +34,7 @@ The most effective actions for a faster rate, roughly in order of impact:
 
 ## IEC 104
 
-The IEC 104 adapter does not send a request per poll cycle. It returns the latest values the station has sent, so a read is fast and the poll time decides the sample rate. How often a value changes on the graph depends on how often the station sends it. See [Protocol adapters](protocol-adapters.md#request-based-and-push-based-protocols).
+The IEC 104 adapter does not send a request per poll cycle. It returns the latest values the station has sent, so a read is fast. In a session with only IEC 104 devices, the poll time normally decides the sample rate. When Modbus devices are logged in the same session, each poll cycle waits for all adapters before it adds samples, so a slow Modbus read also delays the IEC 104 samples. How often a value changes on the graph depends on how often the station sends it. See [Protocol adapters](protocol-adapters.md#request-based-and-push-based-protocols).
 
 ## See also
 

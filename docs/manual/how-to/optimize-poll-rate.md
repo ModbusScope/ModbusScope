@@ -1,6 +1,6 @@
 # Modbus: Optimize the poll rate
 
-This guide shows how to reduce the logging interval when samples from Modbus devices are arriving too slowly. For IEC 104 devices the poll time alone decides the sample rate, see [Polling and sample rate](../explanation/polling-and-sample-rate.md#iec-104).
+This guide shows how to reduce the logging interval when samples from Modbus devices are arriving too slowly. IEC 104 reads are fast, but in a session with both protocols a slow Modbus read also delays the IEC 104 samples, see [Polling and sample rate](../explanation/polling-and-sample-rate.md#iec-104).
 
 ## Steps
 
