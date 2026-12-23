@@ -1,4 +1,4 @@
-#!python3.12
+#!python3.14
 """
 Script to setup a venv
 """
