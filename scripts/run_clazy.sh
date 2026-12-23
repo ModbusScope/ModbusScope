@@ -1,19 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 
-BUILD_DIR="${BUILD_DIR:-build}"
-QT_PREFIX="${QT_PREFIX:-/opt/qt/6.8.3/gcc_64}"
 SINGLE_FILE="${1:-}"
 
-echo "=== Configuring (compile_commands.json) ==="
-cmake -GNinja \
-    -DCMAKE_BUILD_TYPE=Debug \
-    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-    -DCMAKE_PREFIX_PATH="${QT_PREFIX}" \
-    -B "${BUILD_DIR}"
-
-echo "=== Generating autogen headers ==="
-ninja -C "${BUILD_DIR}" src/ScopeSource_autogen
+source "$(dirname "${BASH_SOURCE[0]}")/prepare_compile_db.sh"
 
 echo "=== Running clazy ==="
 if [[ -n "${SINGLE_FILE}" ]]; then
