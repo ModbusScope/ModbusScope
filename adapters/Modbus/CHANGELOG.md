@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.0.0 - 24/12/2026
 
 ### Added
 
@@ -12,6 +12,14 @@
 - **Breaking:** The Modbus gateway is renamed to Modbus bridge. The connection fields `gatewayEnabled`/`gatewayHost`/`gatewayPort` become `bridgeEnabled`/`bridgeHost`/`bridgePort`, and `adapter.describe` `capabilities.gateway` becomes `capabilities.bridge`
 - The Modbus bridge serves concurrent clients instead of answering a request with `ServerDeviceBusy` (0x06) while another is in flight
 - `adapter.inspectLicense` details come from the signed license `payload` only; the unsigned `display` object is never read
+- License expiry is checked against the new release-train date 2026-12-24; a license that expires before that date is not valid for this release
+- A license file that exists but cannot be read is reported as `invalid` instead of `notFound`
+- A license whose `expires` field is present but empty or not an exact `YYYY-MM-DD` date is rejected instead of being accepted
+- The Modbus bridge disconnects a client that keeps sending requests without reading the responses
+
+### Fixed
+
+- Fix the Modbus bridge misreading the requests that follow a malformed frame received in parts
 
 ## v0.0.6 - 03/11/2026
 
