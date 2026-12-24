@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.0.5 - 11/12/2026
+
+### Changed
+
+- Prepare code base for public release
+
 ## v0.0.4 - 03/11/2026
 
 ### Added
