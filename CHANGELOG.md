@@ -1,6 +1,6 @@
 The latest *ModbusScope* installer or standalone version can always be downloaded from the [downloads page](https://modbusscope.com/downloads/).
 
-## Unreleased
+## [v5.1.0](https://github.com/ModbusScope/ModbusScope/releases/tag/5.1.0) (25/12/2026)
 
 ### Added
 
@@ -17,9 +17,13 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 * The add signal form shows why the adapter rejected an address
 * Expression error messages show the expression as written instead of its internal representation
 * The About dialog no longer shows an empty line for adapters without license information
+* The Modbus bridge no longer misreads requests that follow a malformed one
 
 ### Changed
 
+* The license beta has ended: beta licenses are no longer accepted, and the Modbus adapter needs a paid license to go beyond the limits of the free version
+* The Modbus gateway is now called Modbus bridge; its settings from v5.0.x projects are not carried over, enable the bridge again in the connection settings
+* The Modbus bridge serves several clients at the same time
 * Compose expression: the expression wraps and grows with the dialog, Enter accepts, Accept and Cancel use a standard button row, and Insert data point, Test values and Expression help are collapsible sections
 * Compose expression: example values accept hexadecimal (`0x`) and binary (`0b`) numbers, a point or a comma as decimal separator, and start at 1 instead of 0
 * A signal added without a name, from the add form or an import, is named "New signal", "New signal 2", and so on
