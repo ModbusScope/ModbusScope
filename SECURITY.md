@@ -28,6 +28,7 @@ separate from feature updates.
 
 | Version | Supported                         |
 | ------- | --------------------------------- |
+| 5.1.x   | ✔                                 |
 | 5.0.x   | ✔                                 |
 | 4.2.x   | ✔                                 |
 | < 4.2   | ✘ (update to a supported release) |
