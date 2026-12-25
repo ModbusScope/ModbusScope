@@ -14,6 +14,7 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 
 * The log file of an earlier session is only replaced when a new session starts with logging to file enabled; opening a data file, changing signals or colors, or clearing data no longer overwrites it
 * The recent projects menu is disabled while logging, like the other actions that open a file
+* Loading the demo from Quick Start while logging shows an error instead of replacing the signals being logged
 * An address the adapter rejects in the add signal form no longer stops the adapter
 * Compose expression no longer accepts an expression with a syntax error or an unknown device; an expression that mixes `.` and `,` as decimal separator is now reported as a syntax error
 * The add signal form shows why the adapter rejected an address

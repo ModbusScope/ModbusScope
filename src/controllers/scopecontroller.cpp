@@ -318,10 +318,19 @@ void ScopeController::clear()
 
 /*!
  * \brief Open a project (.mbs), MBC import (.mbc) or data file, based on its extension
+ *
+ * Reports an error instead when a logging session is active, as opening a file replaces the
+ * signals that are being logged.
  * \param filename Path to the file to open
  */
 void ScopeController::openFile(QString filename)
 {
+    if (_pGuiModel->guiState() == GuiState::STARTED)
+    {
+        emit errorOccurred(tr("A file cannot be opened while logging. Stop logging first."));
+        return;
+    }
+
     QFileInfo fileInfo(filename);
     _pGuiModel->setLastDir(fileInfo.dir().absolutePath());
     const QString suffix = fileInfo.suffix().toLower();

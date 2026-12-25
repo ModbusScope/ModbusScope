@@ -26,6 +26,7 @@ private slots:
     void clearEmitsDataClearedAndResets();
     void clearAndColorChangeWithoutSessionKeepLogFile();
     void openFileSetsLastDir();
+    void openFileDuringSessionEmitsError();
     void openMbcIncompatibleEmitsError();
     void stopSetsStoppedState();
 

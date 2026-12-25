@@ -201,6 +201,22 @@ void TestScopeController::openFileSetsLastDir()
     QCOMPARE(_pGuiModel->lastDir(), QStringLiteral("/tmp/nonexistent"));
 }
 
+void TestScopeController::openFileDuringSessionEmitsError()
+{
+    _pGuiModel->setLastDir(QStringLiteral("/tmp/previous"));
+    _pGuiModel->setGuiState(GuiState::STARTED);
+
+    QSignalSpy errorSpy(_pController, &ScopeController::errorOccurred);
+
+    // A .mbc path never opens a blocking dialog, see openFileSetsLastDir()
+    _pController->openFile(QStringLiteral("/tmp/nonexistent/register.mbc"));
+
+    QCOMPARE(errorSpy.count(), 1);
+    QVERIFY(errorSpy.at(0).at(0).toString().contains(QStringLiteral("Stop logging")));
+    QCOMPARE(_pGuiModel->lastDir(), QStringLiteral("/tmp/previous"));
+    QCOMPARE(_pGuiModel->guiState(), GuiState::STARTED);
+}
+
 void TestScopeController::openMbcIncompatibleEmitsError()
 {
     QSignalSpy errorSpy(_pController, &ScopeController::errorOccurred);
