@@ -209,6 +209,7 @@ void GraphView::clearGraph(GraphIdx graphIdx)
             _pPlot->graph(activeIdx.v)->data()->clear();
 
             _pGraphQualityMarkers->rebuild();
+            _pGraphIndicators->updatePositions();
 
             _pPlot->replot();
         }
@@ -232,6 +233,7 @@ void GraphView::clearGraph(GraphIdx graphIdx)
             loadGraphDataFromModel(graphIdx, _pPlot->graph(activeIdx.v));
 
             _pGraphQualityMarkers->rebuild();
+            _pGraphIndicators->updatePositions();
 
             _pPlot->replot();
         }
@@ -486,6 +488,7 @@ void GraphView::addData(QList<double> timeData,
     _pGraphQualityMarkers->rebuild();
 
     _pPlot->rescaleAxes(true);
+    _pGraphIndicators->updatePositions();
     _pPlot->replot();
 }
 
@@ -504,7 +507,6 @@ void GraphView::handleGraphVisibilityChange(GraphIdx graphIdx)
         _pPlot->graph(activeIdx.v)->setVisible(bShow);
         _pGraphQualityMarkers->setVisible(graphIdx, bShow);
         _pGraphMarkers->updateTracersVisibility();
-        _pGraphIndicators->updateIndicatorVisibility();
         rescalePlot();
     }
 }
@@ -512,6 +514,7 @@ void GraphView::handleGraphVisibilityChange(GraphIdx graphIdx)
 void GraphView::rescalePlot()
 {
     _pGraphScale->rescale();
+    _pGraphIndicators->updatePositions();
 
     _pPlot->replot();
 }

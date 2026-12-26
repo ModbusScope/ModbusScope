@@ -35,10 +35,16 @@ private slots:
     void plotResultsUsesZeroWhenNoPreviousValue();
     void plotResultsEmitsHeldValue();
 
+    void axisIndicatorFollowsLastValueOnSecondaryAxis();
+    void axisIndicatorShowsRightEdgeValueInHistory();
+    void axisIndicatorHiddenAfterClear();
+
 private:
     QList<QCPCurve*> markerCurves() const;
     QCPCurve* markerCurve(QCPScatterStyle::ScatterShape shape) const;
     int markerCount(QCPScatterStyle::ScatterShape shape) const;
+    QCPItemTracer* axisIndicator() const;
+    void addSignalOnSecondaryAxis();
     void plotResult(const ResultDouble& result);
     QList<double> seriesValues() const;
 

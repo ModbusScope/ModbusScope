@@ -1,5 +1,11 @@
 The latest *ModbusScope* installer or standalone version can always be downloaded from the [downloads page](https://modbusscope.com/downloads/).
 
+## Unreleased
+
+### Fixed
+
+* The points on the Y1 and Y2 axis update with every new sample, also while the graph does not yet fill the time range
+
 ## [v5.1.0](https://github.com/ModbusScope/ModbusScope/releases/tag/5.1.0) (28/12/2026)
 
 ### Added
