@@ -29,9 +29,7 @@ separate from feature updates.
 | Version | Supported                         |
 | ------- | --------------------------------- |
 | 5.1.x   | ✔                                 |
-| 5.0.x   | ✔                                 |
-| 4.2.x   | ✔                                 |
-| < 4.2   | ✘ (update to a supported release) |
+| < 5.1   | ✘ (update to a supported release) |
 
 ## How to report a vulnerability
 
