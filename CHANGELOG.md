@@ -30,7 +30,7 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 * Compose expression: data points can be inserted from an address form, and errors are marked where they occur; a data point the adapter rejects blocks Accept
 * Compose expression: new layout with an expression field that wraps and grows with the dialog; example values accept hexadecimal and binary numbers, and a point or comma as decimal separator
 * Settings shows the adapter's protocol name instead of its internal id
-* The "Request License" button in the About dialog is now called "Buy License" and opens the pricing page
+* About dialog: "Request License" is now "Buy License" and opens the pricing page; the license buttons are more prominent, and Homepage and Report issue are now links
 
 ## [v5.0.2](https://github.com/ModbusScope/ModbusScope/releases/tag/5.0.2) (02/11/2026)
 

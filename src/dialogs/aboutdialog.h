@@ -39,8 +39,6 @@ public:
     static QString installLicenseFile(const QString& sourcePath, const QString& destPath);
 
 private slots:
-    void openHomePage(void);
-    void openLicense(void);
     void openBuyLicense(void);
     void loadLicense(void);
     void onInspectLicenseResult(const QJsonObject& result);

@@ -39,8 +39,6 @@ AboutDialog::AboutDialog(UpdateNotify* pUpdateNotify,
     /* Disable question mark button */
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
 
-    connect(_pUi->btnHomepage, &QPushButton::clicked, this, &AboutDialog::openHomePage);
-    connect(_pUi->btnLicense, &QPushButton::clicked, this, &AboutDialog::openLicense);
     connect(_pUi->btnBuyLicense, &QPushButton::clicked, this, &AboutDialog::openBuyLicense);
     connect(_pUi->btnLoadLicense, &QPushButton::clicked, this, &AboutDialog::loadLicense);
 
@@ -58,16 +56,6 @@ AboutDialog::AboutDialog(UpdateNotify* pUpdateNotify,
 AboutDialog::~AboutDialog()
 {
     delete _pUi;
-}
-
-void AboutDialog::openHomePage(void)
-{
-    QDesktopServices::openUrl(QUrl("https://modbusscope.com/"));
-}
-
-void AboutDialog::openLicense(void)
-{
-    QDesktopServices::openUrl(QUrl("https://github.com/ModbusScope/ModbusScope/issues"));
 }
 
 void AboutDialog::openBuyLicense(void)
