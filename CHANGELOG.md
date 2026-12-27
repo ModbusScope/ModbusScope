@@ -1,6 +1,6 @@
 The latest *ModbusScope* installer or standalone version can always be downloaded from the [downloads page](https://modbusscope.com/downloads/).
 
-## [v5.1.0](https://github.com/ModbusScope/ModbusScope/releases/tag/5.1.0) (25/12/2026)
+## [v5.1.0](https://github.com/ModbusScope/ModbusScope/releases/tag/5.1.0) (27/12/2026)
 
 ### Added
 
@@ -8,7 +8,6 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 * IEC 104 adapter is bundled alongside the Modbus adapter
 * Release packages include the license texts and third-party notices
 * The About dialog shows the software license of each adapter
-* The About dialog shows the company a license was issued to
 
 ### Fixed
 
@@ -24,16 +23,12 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 * The license beta has ended: beta licenses are no longer accepted, and the Modbus adapter needs a paid license to go beyond the limits of the free version
 * The Modbus gateway is now called Modbus bridge; its settings from v5.0.x projects are not carried over, enable the bridge again in the connection settings
 * The Modbus bridge serves several clients at the same time
-* Compose expression: the expression wraps and grows with the dialog, Enter accepts, Accept and Cancel use a standard button row, and Insert data point, Test values and Expression help are collapsible sections
-* Compose expression: example values accept hexadecimal (`0x`) and binary (`0b`) numbers, a point or a comma as decimal separator, and start at 1 instead of 0
 * A signal added without a name, from the add form or an import, is named "New signal", "New signal 2", and so on
-* The add signal form shows the data point reference it will add, and checks the address while you type
-* The Signals dialog has a Cancel button: Cancel and Esc discard every change made in the dialog, after a confirmation when there are changes. On OK, signals whose expression changed lose their data; the others keep it, also when they were deactivated and activated again in the dialog
-* Signals are added in a panel next to the table that stays open: Add to table (or Enter) keeps the device, address fields and axis for the next signal. Add no longer inserts a row with a default expression. The panel is organised into Signal, Data point and Expression sections and shows the resulting expression
-* Compose expression: Insert data point adds a data point at the cursor from an address form, without typing its syntax
-* Compose expression: the data point table has a row for each occurrence of a data point, a data point the adapter rejects is shown in red and blocks Accept, and a syntax error marks only the part of the expression where it was found
-* The Signals table has a Data point column that shows what each signal reads, as described by the adapter, and the error of an expression that does not parse
-* Selecting a signal edits it in the panel: its name, axis, and the device and address fields of each data point, without changing the rest of the expression
+* Signals dialog: signals are added and edited in a panel next to the table, with fields for the name, axis, device and address; addresses are checked while you type
+* Signals dialog: a new Data point column shows what each signal reads, or the error in its expression
+* Signals dialog: Cancel and Esc discard all changes made in the dialog. On OK, only signals whose expression changed lose their data
+* Compose expression: data points can be inserted from an address form, and errors are marked where they occur; a data point the adapter rejects blocks Accept
+* Compose expression: new layout with an expression field that wraps and grows with the dialog; example values accept hexadecimal and binary numbers, and a point or comma as decimal separator
 * Settings shows the adapter's protocol name instead of its internal id
 
 ## [v5.0.2](https://github.com/ModbusScope/ModbusScope/releases/tag/5.0.2) (02/11/2026)
