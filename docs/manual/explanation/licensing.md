@@ -1,6 +1,6 @@
 # Licensing
 
-Some adapters, including the bundled Modbus adapter, enforce limits (for example on the number of devices or data points) unless a license is installed. This page explains how adapter licensing works. To request or install a license, see [Install an adapter license](../how-to/install-license.md).
+Some adapters, including the bundled Modbus adapter, enforce limits (for example on the number of devices or data points) unless a license is installed. This page explains how adapter licensing works. To buy or install a license, see [Install an adapter license](../how-to/install-license.md).
 
 The IEC 104 adapter does not use a license.
 
@@ -18,7 +18,7 @@ A new license takes effect the next time the adapter is initialized, for example
 
 ## Limitations without a license
 
-Limits vary by adapter and may change over time, so they are not listed here. See [modbusscope.com](https://modbusscope.com/) for current details. If your configuration exceeds what an adapter currently allows, ModbusScope shows a warning in the device settings and signals dialogs that points to **Help > About > Request License**.
+Limits vary by adapter and may change over time, so they are not listed here. See [modbusscope.com](https://modbusscope.com/) for current details. If your configuration exceeds what an adapter currently allows, ModbusScope shows a warning in the device settings and signals dialogs that points to **Help > About > Buy License**.
 
 Some features also require a valid license. The [Modbus bridge](../reference/connection-settings.md#modbus-bridge) of the Modbus adapter is only available when a valid license is installed.
 

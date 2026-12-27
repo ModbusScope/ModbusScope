@@ -140,9 +140,9 @@ li.checked::marker { content: &quot;\2612&quot;; }
         </widget>
        </item>
        <item>
-        <widget class="QPushButton" name="btnRequestLicense">
+        <widget class="QPushButton" name="btnBuyLicense">
          <property name="text">
-          <string>Request License</string>
+          <string>Buy License</string>
          </property>
         </widget>
        </item>
