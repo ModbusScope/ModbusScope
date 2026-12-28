@@ -1,6 +1,6 @@
 The latest *ModbusScope* installer or standalone version can always be downloaded from the [downloads page](https://modbusscope.com/downloads/).
 
-## [v5.1.0](https://github.com/ModbusScope/ModbusScope/releases/tag/5.1.0) (27/12/2026)
+## [v5.1.0](https://github.com/ModbusScope/ModbusScope/releases/tag/5.1.0) (28/12/2026)
 
 ### Added
 
@@ -30,7 +30,6 @@ The latest *ModbusScope* installer or standalone version can always be downloade
 * Compose expression: data points can be inserted from an address form, and errors are marked where they occur; a data point the adapter rejects blocks Accept
 * Compose expression: new layout with an expression field that wraps and grows with the dialog; example values accept hexadecimal and binary numbers, and a point or comma as decimal separator
 * Settings shows the adapter's protocol name instead of its internal id
-* About dialog: "Request License" is now "Buy License" and opens the pricing page; the license buttons are more prominent, and Homepage and Report issue are now links
 
 ## [v5.0.2](https://github.com/ModbusScope/ModbusScope/releases/tag/5.0.2) (02/11/2026)
 
