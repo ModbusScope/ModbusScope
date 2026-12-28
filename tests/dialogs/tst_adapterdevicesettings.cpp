@@ -1313,7 +1313,7 @@ void TestAdapterDeviceSettings::warningLabelShowsForOverLimitAdapter()
     QVERIFY(warningLabel->text().contains("adapterA"));
     QVERIFY(warningLabel->text().contains("1"));
     QVERIFY(warningLabel->text().contains("2"));
-    QVERIFY(warningLabel->text().contains("Request License"));
+    QVERIFY(warningLabel->text().contains("Buy License"));
 }
 
 void TestAdapterDeviceSettings::warningLabelUsesProtocolName()

@@ -211,7 +211,7 @@ QString AdapterDeviceSettings::deviceLimitWarningMessage() const
         return QString();
     }
 
-    warnings.append(tr("A license removes this limit - see Help > About > Request License."));
+    warnings.append(tr("A license removes this limit - see Help > About > Buy License."));
     return warnings.join('\n');
 }
 

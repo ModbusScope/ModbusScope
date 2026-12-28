@@ -132,7 +132,7 @@ void TestSignalsDialog::dataPointLimitWarningShownWhenExceeded()
     QVERIFY(warningLabel->text().contains("modbus"));
     QVERIFY(warningLabel->text().contains("5"));
     QVERIFY(warningLabel->text().contains("6"));
-    QVERIFY(warningLabel->text().contains("Request License"));
+    QVERIFY(warningLabel->text().contains("Buy License"));
 }
 
 /*!

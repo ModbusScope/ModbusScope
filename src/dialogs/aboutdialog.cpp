@@ -39,9 +39,7 @@ AboutDialog::AboutDialog(UpdateNotify* pUpdateNotify,
     /* Disable question mark button */
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
 
-    connect(_pUi->btnHomepage, &QPushButton::clicked, this, &AboutDialog::openHomePage);
-    connect(_pUi->btnLicense, &QPushButton::clicked, this, &AboutDialog::openLicense);
-    connect(_pUi->btnRequestLicense, &QPushButton::clicked, this, &AboutDialog::openRequestLicense);
+    connect(_pUi->btnBuyLicense, &QPushButton::clicked, this, &AboutDialog::openBuyLicense);
     connect(_pUi->btnLoadLicense, &QPushButton::clicked, this, &AboutDialog::loadLicense);
 
     _inspectTimer.setSingleShot(true);
@@ -60,19 +58,9 @@ AboutDialog::~AboutDialog()
     delete _pUi;
 }
 
-void AboutDialog::openHomePage(void)
+void AboutDialog::openBuyLicense(void)
 {
-    QDesktopServices::openUrl(QUrl("https://modbusscope.com/"));
-}
-
-void AboutDialog::openLicense(void)
-{
-    QDesktopServices::openUrl(QUrl("https://github.com/ModbusScope/ModbusScope/issues"));
-}
-
-void AboutDialog::openRequestLicense(void)
-{
-    QDesktopServices::openUrl(QUrl("https://modbusscope.com/"));
+    QDesktopServices::openUrl(QUrl("https://modbusscope.com/pricing/"));
 }
 
 //! \brief Lets the user pick which adapter receives the license.

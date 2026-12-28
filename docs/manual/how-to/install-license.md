@@ -1,14 +1,14 @@
 # Install an adapter license
 
-This guide shows how to request and install a license for an adapter, such as the Modbus adapter.
+This guide shows how to buy and install a license for an adapter, such as the Modbus adapter.
 
-## Request a license
+## Buy a license
 
 1. Go to **Help > About...**.
 
    ![About dialog](<../_static/user_manual/about_window.png>)
 
-2. Click **Request License**. The [modbusscope.com](https://modbusscope.com/) website opens with the current licensing terms and how to request a license.
+2. Click **Buy License**. The [pricing page](https://modbusscope.com/pricing/) opens with the current licensing terms and how to buy a license.
 
 ## Install the license
 
