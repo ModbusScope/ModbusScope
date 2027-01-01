@@ -3,6 +3,11 @@ name: Build
 # Triggered when code is pushed to any branch in a repository
 on: push
 
+# A new push cancels the running build of the same branch, tag builds always finish
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 env:
   BUILD_TYPE: ${{ startsWith(github.ref, 'refs/tags/') && 'Release' || 'Debug' }}
 
@@ -36,6 +41,10 @@ jobs:
   windows:
     runs-on: windows-2022
 
+    env:
+      # Debug info makes linking with MinGW very slow
+      CMAKE_EXTRA_ARGS: -DCMAKE_CXX_FLAGS_DEBUG=-O0
+
     steps:
       - uses: actions/checkout@v7.0.0
 
@@ -46,15 +55,16 @@ jobs:
           update: true
           install: mingw-w64-ucrt-x86_64-libsodium
 
-      - name: Install Qt installer
-        run: pip3 install aqtinstall==3.3.0
-
       - name: Qt Build Cache
         uses: actions/cache@v6.1.0
         id: cache
         with:
           path: ${{ github.workspace }}\Qt
           key: ${{ runner.os }}-qt-build-${{ hashFiles('scripts/setup_windows.bat') }}
+
+      - name: Install Qt installer
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: pip3 install aqtinstall==3.3.0
 
       - name: Setup, build and deploy
         shell: cmd
