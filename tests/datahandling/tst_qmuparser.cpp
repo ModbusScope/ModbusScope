@@ -78,6 +78,8 @@ void TestQMuParser::evaluate_data()
     ADD_TEST("8.6 >> 3", 1);
 
     ADD_TEST("9.5 % 4", 1);
+    ADD_TEST("5 % -1", 0);
+    ADD_TEST("(-2^63) % -1", 0);
 
     /* Floating point result */
     ADD_TEST("1.5 + 1.5", 3);
@@ -352,6 +354,26 @@ void TestQMuParser::evaluateDivByZero()
     QVERIFY(!bSuccess);
     QCOMPARE(parser.errorPos(), -1);
     QCOMPARE(parser.errorType(), QMuParser::ErrorType::OTHER);
+}
+
+void TestQMuParser::evaluateModuloByZero_data()
+{
+    QTest::addColumn<QString>("expression");
+
+    QTest::newRow("zero") << QString("5 % 0");
+    QTest::newRow("truncated to zero") << QString("5 % 0.5");
+}
+
+void TestQMuParser::evaluateModuloByZero()
+{
+    QFETCH(QString, expression);
+
+    QMuParser parser(expression);
+
+    QVERIFY(!parser.evaluate());
+    QCOMPARE(parser.value(), 0);
+    QCOMPARE(parser.errorType(), QMuParser::ErrorType::OTHER);
+    QCOMPARE(parser.msg(), QStringLiteral("Modulo by zero"));
 }
 
 void TestQMuParser::evaluateNaNInf()

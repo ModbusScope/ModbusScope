@@ -49,7 +49,22 @@ namespace mu
     value_type ParserRegister::Shl(value_type v1, value_type v2) { return ConvertToInteger(v1) << ConvertToInteger(v2); }
     value_type ParserRegister::LogAnd(value_type v1, value_type v2) { return ConvertToInteger(v1) & ConvertToInteger(v2); }
     value_type ParserRegister::LogOr(value_type v1, value_type v2) { return ConvertToInteger(v1) | ConvertToInteger(v2); }
-    value_type ParserRegister::Mod(value_type v1, value_type v2) { return ConvertToInteger(v1) % ConvertToInteger(v2); }
+    value_type ParserRegister::Mod(value_type v1, value_type v2)
+    {
+        const int64_t divisor = ConvertToInteger(v2);
+        if (divisor == 0)
+        {
+            throw exception_type(_T("Modulo by zero"));
+        }
+
+        if (divisor == -1)
+        {
+            /* The result is always 0, but the division overflows for the lowest integer */
+            return 0;
+        }
+
+        return ConvertToInteger(v1) % divisor;
+    }
 
     /* muparser rejects its own MathImpl::UnaryPlus in front of a function, and data points are functions (r(N)) */
     value_type ParserRegister::UnaryPlus(value_type v) { return v; }

@@ -21,6 +21,8 @@ private slots:
     void evaluateInvalidExpr();
     void evaluateInvalidDecimal();
     void evaluateDivByZero();
+    void evaluateModuloByZero_data();
+    void evaluateModuloByZero();
 
     void evaluateEmpty();
     void evaluateFail();
