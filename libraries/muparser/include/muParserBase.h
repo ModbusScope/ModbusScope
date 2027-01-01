@@ -5,7 +5,7 @@
    |  Y Y  \  |  /  |_> > __ \|  | \/\___ \\  ___/|  | \/
    |__|_|  /____/|   __(____  /__|  /____  >\___  >__|
 		 \/      |__|       \/           \/     \/
-   Copyright (C) 2004 - 2022 Ingo Berg
+   Copyright (C) 2004 - 2026 Ingo Berg
 
 	Redistribution and use in source and binary forms, with or without modification, are permitted
 	provided that the following conditions are met:
@@ -52,6 +52,10 @@
 
 namespace mu
 {
+	namespace Test {
+		class ParserTester;
+	}
+
 	/** \file
 		\brief This file contains the class definition of the muparser engine.
 	*/
@@ -68,6 +72,7 @@ namespace mu
 	class API_EXPORT_CXX ParserBase
 	{
 		friend class ParserTokenReader;
+		friend class mu::Test::ParserTester;
 
 	private:
 
@@ -154,6 +159,16 @@ namespace mu
 			AddCallback(a_strName, ParserCallback(a_pFun, a_pUserData, a_bAllowOpt), m_FunDef, ValidNameChars());
 		}
 
+        /** \brief Checks the existence of a function by name.
+
+         This method determines whether a function with the specified name
+         is defined in the parser's function registry.
+
+         \param a_strName The name of the function to check.
+         \return True if the function exists, otherwise false.
+         */
+        bool HasFun(const string_type& a_strName) const;
+
 		void DefineOprt(const string_type& a_strName, fun_type2 a_pFun, unsigned a_iPri = 0, EOprtAssociativity a_eAssociativity = oaLEFT, bool a_bAllowOpt = false);
 		void DefineConst(const string_type& a_sName, value_type a_fVal);
 		void DefineStrConst(const string_type& a_sName, const string_type& a_strVal);
@@ -206,6 +221,7 @@ namespace mu
 
 		static const char_type* c_DefaultOprt[];
 		static std::locale s_locale;  ///< The locale used by the parser
+		static std::locale GetLocale();
 		static bool g_DbgDumpCmdCode;
 		static bool g_DbgDumpStack;
 
@@ -264,6 +280,7 @@ namespace mu
 		void ApplyFunc(std::stack<token_type>& a_stOpt, std::stack<token_type>& a_stVal, int iArgCount) const;
 
 		token_type ApplyStrFunc(const token_type& a_FunTok, const std::vector<token_type>& a_vArg) const;
+		token_type ApplyMultStrFunc(const token_type& a_FunTok, const std::vector<token_type>& a_vArg) const;
 
 		int GetOprtPrecedence(const token_type& a_Tok) const;
 		EOprtAssociativity GetOprtAssociativity(const token_type& a_Tok) const;

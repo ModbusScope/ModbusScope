@@ -85,15 +85,21 @@ namespace mu
 #else
 		value_type fVal(0);
 
-		stringstream_type stream(a_szExpr);
-		stream.imbue(Parser::s_locale);
-		stream >> fVal;
-		stringstream_type::pos_type iEnd = stream.tellg(); // Position after reading
+		// Read directly from the expression, a stringstream would copy the rest of it for every number
+		struct ExprBuf : std::basic_streambuf<char_type>
+		{
+			ExprBuf(char_type* s) { setg(s, s, s + traits_type::length(s)); }
+			int GetPos() const { return (int)(gptr() - eback()); }
+		} buf(const_cast<char_type*>(a_szExpr));
 
-		if (iEnd == (stringstream_type::pos_type) - 1)
+		std::basic_istream<char_type> stream(&buf);
+		stream.imbue(Parser::GetLocale());
+		stream >> fVal;
+
+		if (!stream.good())
 			return 0;
 
-		*a_iPos += (int)iEnd;
+		*a_iPos += buf.GetPos();
 		*a_fVal = fVal;
 		return 1;
 #endif		
@@ -148,6 +154,7 @@ namespace mu
 			DefineFun(_T("sin"), MathImpl<value_type>::Sin);
 			DefineFun(_T("cos"), MathImpl<value_type>::Cos);
 			DefineFun(_T("tan"), MathImpl<value_type>::Tan);
+			DefineFun(_T("cot"), MathImpl<value_type>::Cot);
 			// arcus functions
 			DefineFun(_T("asin"), MathImpl<value_type>::ASin);
 			DefineFun(_T("acos"), MathImpl<value_type>::ACos);
@@ -157,6 +164,7 @@ namespace mu
 			DefineFun(_T("sinh"), MathImpl<value_type>::Sinh);
 			DefineFun(_T("cosh"), MathImpl<value_type>::Cosh);
 			DefineFun(_T("tanh"), MathImpl<value_type>::Tanh);
+			DefineFun(_T("coth"), MathImpl<value_type>::Coth);
 			// arcus hyperbolic functions
 			DefineFun(_T("asinh"), MathImpl<value_type>::ASinh);
 			DefineFun(_T("acosh"), MathImpl<value_type>::ACosh);
@@ -237,13 +245,24 @@ namespace mu
 		\param [in] a_fEpsilon Epsilon used for the numerical differentiation.
 
 		Numerical differentiation uses a 5 point operator yielding a 4th order
-		formula. The default value for epsilon is 0.00074 which is
-		numeric_limits<double>::epsilon() ^ (1/5).
+		formula. If no epsilon is given, 1e-7 * a_fPos is used (1e-10 if
+		a_fPos is zero).
+
+		The differentiation variable is restored to its original value even
+		if the evaluation throws.
 	*/
 	value_type Parser::Diff(value_type* a_Var, value_type  a_fPos, value_type  a_fEpsilon) const
 	{
+		// Restore the variable on every exit path, including exceptions
+		// thrown by Eval() (https://github.com/beltoforion/muparser/issues/180)
+		struct RestoreGuard
+		{
+			value_type* m_pVar;
+			value_type m_fVal;
+			~RestoreGuard() { *m_pVar = m_fVal; }
+		} guard{ a_Var, *a_Var };
+
 		value_type fRes(0);
-		value_type fBuf(*a_Var);
 		value_type f[4] = { 0,0,0,0 };
 		value_type fEpsilon(a_fEpsilon);
 
@@ -256,7 +275,6 @@ namespace mu
 		*a_Var = a_fPos + 1 * fEpsilon;  f[1] = Eval();
 		*a_Var = a_fPos - 1 * fEpsilon;  f[2] = Eval();
 		*a_Var = a_fPos - 2 * fEpsilon;  f[3] = Eval();
-		*a_Var = fBuf; // restore variable
 
 		fRes = (-f[0] + 8 * f[1] - 8 * f[2] + f[3]) / (12 * fEpsilon);
 		return fRes;

@@ -5,7 +5,7 @@
    |  Y Y  \  |  /  |_> > __ \|  | \/\___ \\  ___/|  | \/
    |__|_|  /____/|   __(____  /__|  /____  >\___  >__|
 		 \/      |__|       \/           \/     \/
-   Copyright (C) 2004 - 2022 Ingo Berg
+   Copyright (C) 2004 - 2027 Ingo Berg
 
 	Redistribution and use in source and binary forms, with or without modification, are permitted
 	provided that the following conditions are met:
@@ -118,6 +118,7 @@ namespace mu
 		static T Sin(T v) { return sin(v); }
 		static T Cos(T v) { return cos(v); }
 		static T Tan(T v) { return tan(v); }
+		static T Cot(T v) { return 1.0 / tan(v); }
 		static T ASin(T v) { return asin(v); }
 		static T ACos(T v) { return acos(v); }
 		static T ATan(T v) { return atan(v); }
@@ -125,23 +126,29 @@ namespace mu
 		static T Sinh(T v) { return sinh(v); }
 		static T Cosh(T v) { return cosh(v); }
 		static T Tanh(T v) { return tanh(v); }
-		static T ASinh(T v) { return log(v + sqrt(v * v + 1)); }
-		static T ACosh(T v) { return log(v + sqrt(v * v - 1)); }
-		static T ATanh(T v) { return ((T)0.5 * log((1 + v) / (1 - v))); }
+		static T Coth(T v) { return 1.0 / tanh(v); }
+		static T ASinh(T v) { return std::asinh(v); }
+		static T ACosh(T v) { return std::acosh(v); }
+		static T ATanh(T v) { return std::atanh(v); }
 		static T Log(T v) { return log(v); }
 		static T Log2(T v) { return log(v) / log((T)2); } // Logarithm base 2
 		static T Log10(T v) { return log10(v); }         // Logarithm base 10
 		static T Exp(T v) { return exp(v); }
 		static T Abs(T v) { return (v >= 0) ? v : -v; }
 		static T Sqrt(T v) { return sqrt(v); }
-		static T Rint(T v) { return floor(v + (T)0.5); }
+		static T Rint(T v)
+		{
+			// Not floor(v + 0.5): the addition itself rounds, e.g. for 0.49999999999999994
+			T r = floor(v);
+			return (v - r >= (T)0.5) ? r + 1 : r;
+		}
 		static T Sign(T v) { return (T)((v < 0) ? -1 : (v > 0) ? 1 : 0); }
 		static T Pow(T v1, T v2) { return std::pow(v1, v2); }
 		static T Rnd()
 		{
-			static std::random_device rd;  
-			static std::mt19937 gen(rd()); 
-			static std::uniform_real_distribution<T> dis(0.0, 1.0); // Range [0, 1)
+			// One generator per thread, rnd() may run in several threads at once (e.g. bulk mode with OpenMP)
+			static thread_local std::mt19937 gen(std::random_device{}());
+			static thread_local std::uniform_real_distribution<T> dis(0.0, 1.0); // Range [0, 1)
 
 			return dis(gen);
 		}
@@ -193,14 +200,7 @@ namespace mu
 		}
 
 
-#if defined (__GNUG__)
-		// Bei zu genauer definition von pi kann die Berechnung von
-		// sin(pi*a) mit a=1 10 x langsamer sein! 
-		static constexpr T CONST_PI = (T)3.141592653589;
-#else
 		static constexpr T CONST_PI = (T)3.141592653589793238462643;
-#endif
-
 		static constexpr T CONST_E = (T)2.718281828459045235360287;
 	};
 }

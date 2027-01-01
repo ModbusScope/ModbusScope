@@ -5,7 +5,7 @@
    |  Y Y  \  |  /  |_> > __ \|  | \/\___ \\  ___/|  | \/
    |__|_|  /____/|   __(____  /__|  /____  >\___  >__|
 		 \/      |__|       \/           \/     \/
-   Copyright (C) 2022 Ingo Berg
+   Copyright (C) 2026 Ingo Berg
 
 	Redistribution and use in source and binary forms, with or without modification, are permitted
 	provided that the following conditions are met:
@@ -32,6 +32,7 @@
 //--- Standard includes ------------------------------------------------------------------------
 #include <algorithm>
 #include <cmath>
+#include <exception>
 #include <memory>
 #include <vector>
 #include <deque>
@@ -39,6 +40,7 @@
 #include <locale>
 #include <cassert>
 #include <cctype>
+#include <mutex>
 
 #ifdef MUP_USE_OPENMP
 
@@ -60,6 +62,10 @@ using namespace std;
 namespace mu
 {
 	std::locale ParserBase::s_locale = std::locale(std::locale::classic(), new change_dec_sep<char_type>('.'));
+
+	// s_locale is shared by all parser instances. Assigning it in one thread while
+	// another thread copies it can free the locale that is being copied.
+	static std::mutex s_localeMutex;
 
 	bool ParserBase::g_DbgDumpCmdCode = false;
 	bool ParserBase::g_DbgDumpStack = false;
@@ -203,8 +209,9 @@ namespace mu
 	*/
 	void ParserBase::SetDecSep(char_type cDecSep)
 	{
+		std::lock_guard<std::mutex> lock(s_localeMutex);
 		char_type cThousandsSep = std::use_facet< change_dec_sep<char_type> >(s_locale).thousands_sep();
-		s_locale = std::locale(std::locale("C"), new change_dec_sep<char_type>(cDecSep, cThousandsSep));
+		s_locale = std::locale(std::locale::classic(), new change_dec_sep<char_type>(cDecSep, cThousandsSep));
 	}
 
 	//---------------------------------------------------------------------------
@@ -217,8 +224,9 @@ namespace mu
 	*/
 	void ParserBase::SetThousandsSep(char_type cThousandsSep)
 	{
+		std::lock_guard<std::mutex> lock(s_localeMutex);
 		char_type cDecSep = std::use_facet< change_dec_sep<char_type> >(s_locale).decimal_point();
-		s_locale = std::locale(std::locale("C"), new change_dec_sep<char_type>(cDecSep, cThousandsSep));
+		s_locale = std::locale(std::locale::classic(), new change_dec_sep<char_type>(cDecSep, cThousandsSep));
 	}
 
 	//---------------------------------------------------------------------------
@@ -229,8 +237,23 @@ namespace mu
 	*/
 	void ParserBase::ResetLocale()
 	{
-		s_locale = std::locale(std::locale("C"), new change_dec_sep<char_type>('.'));
+		{
+			std::lock_guard<std::mutex> lock(s_localeMutex);
+			s_locale = std::locale(std::locale::classic(), new change_dec_sep<char_type>('.'));
+		}
 		SetArgSep(',');
+	}
+
+	//---------------------------------------------------------------------------
+	/** \brief Return a copy of the locale shared by all parser instances.
+
+		Use this instead of reading s_locale directly, another thread may replace
+		it at any time by calling SetDecSep, SetThousandsSep or ResetLocale.
+	*/
+	std::locale ParserBase::GetLocale()
+	{
+		std::lock_guard<std::mutex> lock(s_localeMutex);
+		return s_locale;
 	}
 
 	//---------------------------------------------------------------------------
@@ -287,12 +310,26 @@ namespace mu
 //		if (m_pTokenReader->HasVarCreator())
 //			Error(ecBYTECODE_IMPORT_EXPORT_DISABLED);
 
-		m_vRPN = a_ByteCode;
-
 		// restore expression environment
 		string_type expr;
-		std::tie(expr, m_vStringBuf) = a_ByteCode.RestoreEnvironment();
+		stringbuf_type vStringBuf;
+		int nNumResults(0);
+		std::tie(expr, vStringBuf, nNumResults) = a_ByteCode.RestoreEnvironment();
+
+		// The results are read from the stack, so their number must fit into the stack
+		// size of the bytecode. This fails for bytecode that was not stored after a
+		// successful parse.
+		if (nNumResults < 1 || (std::size_t)nNumResults >= a_ByteCode.GetMaxStackSize())
+			Error(ecINTERNAL_ERROR);
+
+		m_vRPN = a_ByteCode;
+		m_vStringBuf = vStringBuf;
 		m_pTokenReader->SetFormula(expr);
+
+		// The stack buffer and the number of results are still those of the expression
+		// this parser evaluated last, take them from the restored bytecode.
+		m_vStackBuffer.resize(m_vRPN.GetMaxStackSize() * s_MaxNumOpenMPThreads);
+		m_nFinalResultIdx = nNumResults;
 
 		m_pParseFormula = &ParserBase::ParseCmdCode;
 	}
@@ -441,7 +478,7 @@ namespace mu
 	void ParserBase::SetExpr(const string_type& a_sExpr)
 	{
 		// Check locale compatibility
-		if (m_pTokenReader->GetArgSep() == std::use_facet<numpunct<char_type> >(s_locale).decimal_point())
+		if (m_pTokenReader->GetArgSep() == std::use_facet<numpunct<char_type> >(GetLocale()).decimal_point())
 			Error(ecLOCALE);
 
 		// Check maximum allowed expression length. An arbitrary value small enough so i can debug expressions sent to me
@@ -560,6 +597,12 @@ namespace mu
 		AddCallback(a_sName, ParserCallback(a_pFun, a_bAllowOpt, a_iPrec, cmOPRT_INFIX), m_InfixOprtDef, ValidInfixOprtChars());
 	}
 
+
+    /** \brief Check whether a function with the given name is registered. */
+    bool ParserBase::HasFun(const string_type &a_strName) const
+    {
+	    return m_FunDef.find(a_strName) != m_FunDef.end();
+    }
 
 	//---------------------------------------------------------------------------
 	/** \brief Define a binary operator.
@@ -732,6 +775,11 @@ namespace mu
 			throw;
 		}
 
+		// Undefined variables point to a dummy value in the token reader, GetByteCode() must not hand that out.
+		for (const auto& var : m_pTokenReader->GetUsedVar())
+			if (var.second == nullptr)
+				m_vRPN.clear();
+
 		return m_pTokenReader->GetUsedVar();
 	}
 
@@ -815,6 +863,43 @@ namespace mu
 	}
 
 	//---------------------------------------------------------------------------
+	/** \brief Execute a function that takes a string constant and a variable number of numeric arguments.
+		\param a_FunTok Function token.
+		\param a_vArg Argument tokens; numeric args first, string last.
+		\throw exception_type If the last token is not a string.
+	*/
+	ParserBase::token_type ParserBase::ApplyMultStrFunc(
+		const token_type& a_FunTok,
+		const std::vector<token_type>& a_vArg) const
+	{
+		if (a_vArg.back().GetCode() != cmSTRING)
+			Error(ecSTRING_EXPECTED, m_pTokenReader->GetPos(), a_FunTok.GetAsString());
+
+		token_type valTok;
+		generic_callable_type pFunc = a_FunTok.GetFuncAddr();
+		MUP_ASSERT(pFunc);
+
+		try
+		{
+			// Validate all numeric arguments
+			for (int i = 0; i < (int)a_vArg.size() - 1; ++i)
+				a_vArg[i].GetVal();
+			a_vArg.back().GetAsString();
+			valTok.SetVal(1);
+		}
+		catch (ParserError&)
+		{
+			Error(ecVAL_EXPECTED, m_pTokenReader->GetPos(), a_FunTok.GetAsString());
+		}
+
+		// multstrfun functions won't be optimized
+		m_vRPN.AddMultStrFun(pFunc, (int)a_vArg.size() - 1, a_vArg.back().GetIdx());
+
+		// Push dummy value representing the function result to the stack
+		return valTok;
+	}
+
+	//---------------------------------------------------------------------------
 	/** \brief Apply a function token.
 		\param iArgCount Number of Arguments actually gathered used only for multiarg functions.
 		\post The result is pushed to the value stack
@@ -854,7 +939,7 @@ namespace mu
 		if (funTok.GetCode() != cmOPRT_BIN && iArgCount < iArgRequired)
 			Error(ecTOO_FEW_PARAMS, m_pTokenReader->GetPos() - 1, funTok.GetAsString());
 
-		if (funTok.GetCode() == cmFUNC_STR && iArgCount > iArgRequired)
+		if (funTok.GetCode() == cmFUNC_STR && funTok.GetArgCount() >= 0 && iArgCount > iArgRequired)
 			Error(ecTOO_MANY_PARAMS, m_pTokenReader->GetPos() - 1, funTok.GetAsString());
 
 		// Collect the numeric function arguments from the value stack and store them
@@ -884,7 +969,18 @@ namespace mu
 			if (stArg.back().GetType() == tpSTR && funTok.GetType() != tpSTR)
 				Error(ecVAL_EXPECTED, m_pTokenReader->GetPos(), funTok.GetAsString());
 
-			ApplyStrFunc(funTok, stArg);
+			if (funTok.GetArgCount() == -1)
+			{
+				// Like multfun_type (e.g. sum()), a vararg string function needs at least one
+				// numeric argument. Zero would be encoded as argc == -0 == 0 in the bytecode and
+				// be mistaken for a fixed-arg string function.
+				if (iArgNumerical == 0)
+					Error(ecTOO_FEW_PARAMS, m_pTokenReader->GetPos(), funTok.GetAsString());
+
+				ApplyMultStrFunc(funTok, stArg);
+			}
+			else
+				ApplyStrFunc(funTok, stArg);
 			break;
 
 		case  cmFUNC_BULK:
@@ -1070,21 +1166,31 @@ namespace mu
 		case cmVAL:		
 			return tok->Val.data2;
 
-		case cmVAR:		
+		case cmVAR:
+			if (!tok->Val.ptr)
+				throw ParserError(ecINVALID_VAR_PTR);
 			return *tok->Val.ptr;
 
-		case cmVARMUL:	
+		case cmVARMUL:
+			if (!tok->Val.ptr)
+				throw ParserError(ecINVALID_VAR_PTR);
 			return *tok->Val.ptr * tok->Val.data + tok->Val.data2;
 
-		case cmVARPOW2: 
+		case cmVARPOW2:
+			if (!tok->Val.ptr)
+				throw ParserError(ecINVALID_VAR_PTR);
 			buf = *(tok->Val.ptr);
 			return buf * buf;
 
-		case  cmVARPOW3: 				
+		case  cmVARPOW3:
+			if (!tok->Val.ptr)
+				throw ParserError(ecINVALID_VAR_PTR);
 			buf = *(tok->Val.ptr);
 			return buf * buf * buf;
 
-		case  cmVARPOW4: 				
+		case  cmVARPOW4:
+			if (!tok->Val.ptr)
+				throw ParserError(ecINVALID_VAR_PTR);
 			buf = *(tok->Val.ptr);
 			return buf * buf * buf * buf;
 
@@ -1092,8 +1198,16 @@ namespace mu
 		case cmFUNC:
 			return tok->Fun.cb.call_fun<0>();
 
+		// bulk mode function without any argument; this is the scalar path so the
+		// bulk index and the thread id are both zero
+		case cmFUNC_BULK:
+			return tok->Fun.cb.call_bulkfun<0>(0, 0);
+
 		// String function without a numerical argument
 		case cmFUNC_STR:
+			if (m_vStringBuf.empty())
+				throw ParserError(ecINTERNAL_ERROR);
+
 			return tok->Fun.cb.call_strfun<1>(m_vStringBuf[0].c_str());
 
 		default:
@@ -1113,6 +1227,9 @@ namespace mu
 		// Note: The check for nOffset==0 and nThreadID here is not necessary but 
 		//       brings a minor performance gain when not in bulk mode.
 		value_type *stack = ((nOffset == 0) && (nThreadID == 0)) ? &m_vStackBuffer[0] : &m_vStackBuffer[nThreadID * (m_vStackBuffer.size() / s_MaxNumOpenMPThreads)];
+		
+		const int iStackMaxSize = (int)(m_vStackBuffer.size() / s_MaxNumOpenMPThreads);
+
 		value_type buf;
 		int sidx(0);
 		for (const SToken* pTok = m_vRPN.GetBase(); pTok->Cmd != cmEND; ++pTok)
@@ -1120,42 +1237,26 @@ namespace mu
 			switch (pTok->Cmd)
 			{
 			// built in binary operators
-			case  cmLE:   --sidx; stack[sidx] = stack[sidx] <= stack[sidx + 1]; continue;
-			case  cmGE:   --sidx; stack[sidx] = stack[sidx] >= stack[sidx + 1]; continue;
-			case  cmNEQ:  --sidx; stack[sidx] = stack[sidx] != stack[sidx + 1]; continue;
-			case  cmEQ:   --sidx; stack[sidx] = stack[sidx] == stack[sidx + 1]; continue;
-			case  cmLT:   --sidx; stack[sidx] = stack[sidx] < stack[sidx + 1];  continue;
-			case  cmGT:   --sidx; stack[sidx] = stack[sidx] > stack[sidx + 1];  continue;
-			case  cmADD:  --sidx; stack[sidx] += stack[1 + sidx]; continue;
-			case  cmSUB:  --sidx; stack[sidx] -= stack[1 + sidx]; continue;
-			case  cmMUL:  --sidx; stack[sidx] *= stack[1 + sidx]; continue;
-			case  cmDIV:  --sidx;
-				stack[sidx] /= stack[1 + sidx];
-				continue;
-
-			case  cmPOW:
-				--sidx; stack[sidx] = MathImpl<value_type>::Pow(stack[sidx], stack[1 + sidx]);
-				continue;
-
-			case  cmLAND: --sidx; stack[sidx] = stack[sidx] && stack[sidx + 1]; continue;
-			case  cmLOR:  --sidx; stack[sidx] = stack[sidx] || stack[sidx + 1]; continue;
-
-			case  cmASSIGN:
-				// Bugfix for Bulkmode:
-				// for details see:
-				//    https://groups.google.com/forum/embed/?place=forum/muparser-dev&showsearch=true&showpopout=true&showtabs=false&parenturl=http://muparser.beltoforion.de/mup_forum.html&afterlogin&pli=1#!topic/muparser-dev/szgatgoHTws
-				--sidx; 
-				stack[sidx] = *(pTok->Oprt.ptr + nOffset) = stack[sidx + 1]; 
-				continue;
-				// original code:
-				//--sidx; Stack[sidx] = *pTok->Oprt.ptr = Stack[sidx+1]; continue;
+			case  cmLE:     --sidx; MUP_ASSERT(sidx >= 0); stack[sidx] = stack[sidx] <= stack[sidx + 1]; continue;
+			case  cmGE:     --sidx; MUP_ASSERT(sidx >= 0); stack[sidx] = stack[sidx] >= stack[sidx + 1]; continue;
+			case  cmNEQ:    --sidx; MUP_ASSERT(sidx >= 0); stack[sidx] = stack[sidx] != stack[sidx + 1]; continue;
+			case  cmEQ:     --sidx; MUP_ASSERT(sidx >= 0); stack[sidx] = stack[sidx] == stack[sidx + 1]; continue;
+			case  cmLT:     --sidx; MUP_ASSERT(sidx >= 0); stack[sidx] = stack[sidx] < stack[sidx + 1];  continue;
+			case  cmGT:     --sidx; MUP_ASSERT(sidx >= 0); stack[sidx] = stack[sidx] > stack[sidx + 1];  continue;
+			case  cmADD:    --sidx; MUP_ASSERT(sidx >= 0); stack[sidx] += stack[1 + sidx]; continue;
+			case  cmSUB:    --sidx; MUP_ASSERT(sidx >= 0); stack[sidx] -= stack[1 + sidx]; continue;
+			case  cmMUL:    --sidx; MUP_ASSERT(sidx >= 0); stack[sidx] *= stack[1 + sidx]; continue;
+			case  cmDIV:    --sidx; MUP_ASSERT(sidx >= 0); stack[sidx] /= stack[1 + sidx]; continue;
+			case  cmPOW:    --sidx; MUP_ASSERT(sidx >= 0); stack[sidx] = MathImpl<value_type>::Pow(stack[sidx], stack[1 + sidx]); continue;
+			case  cmLAND:   --sidx; MUP_ASSERT(sidx >= 0); stack[sidx] = stack[sidx] && stack[sidx + 1]; continue;
+			case  cmLOR:    --sidx; MUP_ASSERT(sidx >= 0); stack[sidx] = stack[sidx] || stack[sidx + 1]; continue;
+			case  cmASSIGN: --sidx; MUP_ASSERT(sidx >= 0); stack[sidx] = *(pTok->Oprt.ptr + nOffset) = stack[sidx + 1]; continue;
 
 			case  cmIF:
 				if (stack[sidx--] == 0)
-				{
-					MUP_ASSERT(sidx >= 0);
 					pTok += pTok->Oprt.offset;
-				}
+
+				MUP_ASSERT(sidx >= 0);
 				continue;
 
 			case  cmELSE:
@@ -1166,22 +1267,29 @@ namespace mu
 				continue;
 
 				// value and variable tokens
-			case  cmVAR:    stack[++sidx] = *(pTok->Val.ptr + nOffset);  continue;
-			case  cmVAL:    stack[++sidx] = pTok->Val.data2;  continue;
+			case  cmVAR:    MUP_ASSERT(sidx < iStackMaxSize); stack[++sidx] = *(pTok->Val.ptr + nOffset);  continue;
+			case  cmVAL:    MUP_ASSERT(sidx < iStackMaxSize); stack[++sidx] = pTok->Val.data2;  continue;
 
-			case  cmVARPOW2: buf = *(pTok->Val.ptr + nOffset);
+			case  cmVARPOW2: 
+				MUP_ASSERT(sidx < iStackMaxSize);
+				buf = *(pTok->Val.ptr + nOffset);
 				stack[++sidx] = buf * buf;
 				continue;
 
-			case  cmVARPOW3: buf = *(pTok->Val.ptr + nOffset);
+			case  cmVARPOW3: 
+				MUP_ASSERT(sidx < iStackMaxSize);
+				buf = *(pTok->Val.ptr + nOffset);
 				stack[++sidx] = buf * buf * buf;
 				continue;
 
-			case  cmVARPOW4: buf = *(pTok->Val.ptr + nOffset);
+			case  cmVARPOW4: 
+				MUP_ASSERT(sidx < iStackMaxSize);
+				buf = *(pTok->Val.ptr + nOffset);
 				stack[++sidx] = buf * buf * buf * buf;
 				continue;
 
 			case  cmVARMUL:  
+				MUP_ASSERT(sidx < iStackMaxSize);
 				stack[++sidx] = *(pTok->Val.ptr + nOffset) * pTok->Val.data + pTok->Val.data2;
 				continue;
 
@@ -1193,48 +1301,51 @@ namespace mu
 				// switch according to argument count
 				switch (iArgCount)
 				{
-				case 0: sidx += 1; stack[sidx] = pTok->Fun.cb.call_fun<0 >(); continue;
-				case 1:            stack[sidx] = pTok->Fun.cb.call_fun<1 >(stack[sidx]);   continue;
-				case 2: sidx -= 1; stack[sidx] = pTok->Fun.cb.call_fun<2 >(stack[sidx], stack[sidx + 1]); continue;
-				case 3: sidx -= 2; stack[sidx] = pTok->Fun.cb.call_fun<3 >(stack[sidx], stack[sidx + 1], stack[sidx + 2]); continue;
-				case 4: sidx -= 3; stack[sidx] = pTok->Fun.cb.call_fun<4 >(stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3]); continue;
-				case 5: sidx -= 4; stack[sidx] = pTok->Fun.cb.call_fun<5 >(stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4]); continue;
-				case 6: sidx -= 5; stack[sidx] = pTok->Fun.cb.call_fun<6 >(stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5]); continue;
-				case 7: sidx -= 6; stack[sidx] = pTok->Fun.cb.call_fun<7 >(stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5], stack[sidx + 6]); continue;
-				case 8: sidx -= 7; stack[sidx] = pTok->Fun.cb.call_fun<8 >(stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5], stack[sidx + 6], stack[sidx + 7]); continue;
-				case 9: sidx -= 8; stack[sidx] = pTok->Fun.cb.call_fun<9 >(stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5], stack[sidx + 6], stack[sidx + 7], stack[sidx + 8]); continue;
-				case 10:sidx -= 9; stack[sidx] = pTok->Fun.cb.call_fun<10>(stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5], stack[sidx + 6], stack[sidx + 7], stack[sidx + 8], stack[sidx + 9]); continue;
+				case 0: sidx += 1; MUP_ASSERT(sidx < iStackMaxSize); stack[sidx] = pTok->Fun.cb.call_fun<0 >(); continue;
+				case 1:                                              stack[sidx] = pTok->Fun.cb.call_fun<1 >(stack[sidx]); continue;
+				case 2: sidx -= 1; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_fun<2 >(stack[sidx], stack[sidx + 1]); continue;
+				case 3: sidx -= 2; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_fun<3 >(stack[sidx], stack[sidx + 1], stack[sidx + 2]); continue;
+				case 4: sidx -= 3; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_fun<4 >(stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3]); continue;
+				case 5: sidx -= 4; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_fun<5 >(stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4]); continue;
+				case 6: sidx -= 5; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_fun<6 >(stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5]); continue;
+				case 7: sidx -= 6; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_fun<7 >(stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5], stack[sidx + 6]); continue;
+				case 8: sidx -= 7; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_fun<8 >(stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5], stack[sidx + 6], stack[sidx + 7]); continue;
+				case 9: sidx -= 8; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_fun<9 >(stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5], stack[sidx + 6], stack[sidx + 7], stack[sidx + 8]); continue;
+				case 10:sidx -= 9; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_fun<10>(stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5], stack[sidx + 6], stack[sidx + 7], stack[sidx + 8], stack[sidx + 9]); continue;
 				default:
 					// function with variable arguments store the number as a negative value
 					if (iArgCount > 0)
 						Error(ecINTERNAL_ERROR, -1);
 
 					sidx -= -iArgCount - 1;
-
-					// <ibg 2020-06-08> From oss-fuzz. Happend when Multiarg functions and if-then-else are used incorrectly.
-					// Expressions where this was observed:
-					//		sum(0?1,2,3,4,5:6)			-> fixed
-					//		avg(0>3?4:(""),0^3?4:(""))
-					//
-					// The final result normally lieas at position 1. If sixd is smaller there is something wrong.
-					if (sidx <= 0)
-						Error(ecINTERNAL_ERROR, -1);
-					// </ibg>
+					MUP_ASSERT(sidx>=0 && sidx < iStackMaxSize);
 
 					stack[sidx] = pTok->Fun.cb.call_multfun(&stack[sidx], -iArgCount);
 					continue;
 				}
 			}
 
-			// Next is treatment of string functions
+			// Next is treatment of string functions (fixed-arg and vararg).
+			// Negative argc signals vararg (multstrfun_type), same convention as cmFUNC vararg.
 			case  cmFUNC_STR:
 			{
-				sidx -= pTok->Fun.argc - 1;
-
 				// The index of the string argument in the string table
 				int iIdxStack = pTok->Fun.idx;
 				if (iIdxStack < 0 || iIdxStack >= (int)m_vStringBuf.size())
 					Error(ecINTERNAL_ERROR, m_pTokenReader->GetPos());
+
+				if (pTok->Fun.argc < 0)
+				{
+					// vararg: argc stored as -N where N is the numeric argument count
+					int nArgs = -pTok->Fun.argc;
+					sidx -= nArgs - 1;
+					MUP_ASSERT(sidx >= 0 && sidx < iStackMaxSize);
+					stack[sidx] = pTok->Fun.cb.call_multstrfun(m_vStringBuf[iIdxStack].c_str(), &stack[sidx], nArgs);
+					continue;
+				}
+
+				sidx -= pTok->Fun.argc - 1;
+				MUP_ASSERT(sidx >= 0 && sidx < iStackMaxSize);
 
 				switch (pTok->Fun.argc)  // switch according to argument count
 				{
@@ -1256,17 +1367,17 @@ namespace mu
 				// switch according to argument count
 				switch (iArgCount)
 				{
-				case 0: sidx += 1; stack[sidx] = pTok->Fun.cb.call_bulkfun<0 >(nOffset, nThreadID); continue;
+				case 0: sidx += 1;  MUP_ASSERT(sidx < iStackMaxSize); stack[sidx] = pTok->Fun.cb.call_bulkfun<0 >(nOffset, nThreadID); continue;
 				case 1:            stack[sidx] = pTok->Fun.cb.call_bulkfun<1 >(nOffset, nThreadID, stack[sidx]); continue;
-				case 2: sidx -= 1; stack[sidx] = pTok->Fun.cb.call_bulkfun<2 >(nOffset, nThreadID, stack[sidx], stack[sidx + 1]); continue;
-				case 3: sidx -= 2; stack[sidx] = pTok->Fun.cb.call_bulkfun<3 >(nOffset, nThreadID, stack[sidx], stack[sidx + 1], stack[sidx + 2]); continue;
-				case 4: sidx -= 3; stack[sidx] = pTok->Fun.cb.call_bulkfun<4 >(nOffset, nThreadID, stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3]); continue;
-				case 5: sidx -= 4; stack[sidx] = pTok->Fun.cb.call_bulkfun<5 >(nOffset, nThreadID, stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4]); continue;
-				case 6: sidx -= 5; stack[sidx] = pTok->Fun.cb.call_bulkfun<6 >(nOffset, nThreadID, stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5]); continue;
-				case 7: sidx -= 6; stack[sidx] = pTok->Fun.cb.call_bulkfun<7 >(nOffset, nThreadID, stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5], stack[sidx + 6]); continue;
-				case 8: sidx -= 7; stack[sidx] = pTok->Fun.cb.call_bulkfun<8 >(nOffset, nThreadID, stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5], stack[sidx + 6], stack[sidx + 7]); continue;
-				case 9: sidx -= 8; stack[sidx] = pTok->Fun.cb.call_bulkfun<9 >(nOffset, nThreadID, stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5], stack[sidx + 6], stack[sidx + 7], stack[sidx + 8]); continue;
-				case 10:sidx -= 9; stack[sidx] = pTok->Fun.cb.call_bulkfun<10>(nOffset, nThreadID, stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5], stack[sidx + 6], stack[sidx + 7], stack[sidx + 8], stack[sidx + 9]); continue;
+				case 2: sidx -= 1; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_bulkfun<2 >(nOffset, nThreadID, stack[sidx], stack[sidx + 1]); continue;
+				case 3: sidx -= 2; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_bulkfun<3 >(nOffset, nThreadID, stack[sidx], stack[sidx + 1], stack[sidx + 2]); continue;
+				case 4: sidx -= 3; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_bulkfun<4 >(nOffset, nThreadID, stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3]); continue;
+				case 5: sidx -= 4; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_bulkfun<5 >(nOffset, nThreadID, stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4]); continue;
+				case 6: sidx -= 5; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_bulkfun<6 >(nOffset, nThreadID, stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5]); continue;
+				case 7: sidx -= 6; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_bulkfun<7 >(nOffset, nThreadID, stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5], stack[sidx + 6]); continue;
+				case 8: sidx -= 7; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_bulkfun<8 >(nOffset, nThreadID, stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5], stack[sidx + 6], stack[sidx + 7]); continue;
+				case 9: sidx -= 8; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_bulkfun<9 >(nOffset, nThreadID, stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5], stack[sidx + 6], stack[sidx + 7], stack[sidx + 8]); continue;
+				case 10:sidx -= 9; MUP_ASSERT(sidx >= 0); stack[sidx] = pTok->Fun.cb.call_bulkfun<10>(nOffset, nThreadID, stack[sidx], stack[sidx + 1], stack[sidx + 2], stack[sidx + 3], stack[sidx + 4], stack[sidx + 5], stack[sidx + 6], stack[sidx + 7], stack[sidx + 8], stack[sidx + 9]); continue;
 				default:
 					throw exception_type(ecINTERNAL_ERROR, 2, _T(""));
 				}
@@ -1294,6 +1405,16 @@ namespace mu
 
 		ReInit();
 
+		// A parse that fails must not leave its half finished program behind. Depending on
+		// where it stopped the bytecode has no cmEND terminator or holds an if-then-else
+		// jump whose offset was never resolved, and GetByteCode() would hand that out.
+		struct ByteCodeGuard
+		{
+			ParserByteCode* m_pRPN;
+			bool m_bComplete;
+			~ByteCodeGuard() { if (!m_bComplete) m_pRPN->clear(); }
+		} bytecodeGuard{ &m_vRPN, false };
+
 		// The outermost counter counts the number of separated items
 		// such as in "a=10,b=20,c=c+a"
 		stArgCount.push(1);
@@ -1311,9 +1432,7 @@ namespace mu
 				if (stOpt.empty())
 					Error(ecSTR_RESULT, m_pTokenReader->GetPos(), opt.GetAsString());
 
-				opt.SetIdx((int)m_vStringBuf.size());      // Assign buffer index to token 
 				stVal.push(opt);
-				m_vStringBuf.push_back(opt.GetAsString()); // Store string in internal buffer
 				break;
 
 			case cmVAR:
@@ -1388,6 +1507,7 @@ namespace mu
 					if (iArgCount > 1 && (stOpt.size() == 0 ||
 						(stOpt.top().GetCode() != cmFUNC &&
 							stOpt.top().GetCode() != cmFUNC_BULK &&
+							stOpt.top().GetCode() != cmFUNC_STR &&
 							stOpt.top().GetCode() != cmFUNC_STR)))
 						Error(ecUNEXPECTED_ARG, m_pTokenReader->GetPos());
 
@@ -1409,6 +1529,9 @@ namespace mu
 			//
 			case cmIF:
 				ifElseCounter++;
+				if (ifElseCounter > MaxNestingDepth)
+					Error(ecNESTING_LIMIT, m_pTokenReader->GetPos());
+
 				stArgCount.push(1);
 				// Falls through.
 				// intentional (no break!)
@@ -1537,6 +1660,9 @@ namespace mu
 		}
 
 		m_vStackBuffer.resize(m_vRPN.GetMaxStackSize() * s_MaxNumOpenMPThreads);
+		m_vRPN.StoreEnvironment(m_pTokenReader->GetExpr(), m_vStringBuf, m_nFinalResultIdx);
+
+		bytecodeGuard.m_bComplete = true;
 	}
 
 	//---------------------------------------------------------------------------
@@ -1556,14 +1682,12 @@ namespace mu
 
 			if (m_vRPN.GetSize() == 2)
 			{
-				m_vRPN.StoreEnvironment(m_pTokenReader->GetExpr(), m_vStringBuf);
 				m_pParseFormula = &ParserBase::ParseCmdCodeShort;
 				m_vStackBuffer[1] = (this->*m_pParseFormula)();
 				return m_vStackBuffer[1];
 			}
 			else
 			{
-				m_vRPN.StoreEnvironment(m_pTokenReader->GetExpr(), m_vStringBuf);
 				m_pParseFormula = &ParserBase::ParseCmdCode;
 				return (this->*m_pParseFormula)();
 			}
@@ -1641,6 +1765,7 @@ namespace mu
 	{
 		m_ConstDef.clear();
 		m_StrVarDef.clear();
+		m_vStringVarBuf.clear();
 		ReInit();
 	}
 
@@ -1854,7 +1979,9 @@ namespace mu
 	*/
 	value_type* ParserBase::Eval(int& nStackSize) const
 	{
-		if (m_vRPN.GetSize() > 0)
+		// A failed parse can leave incomplete bytecode in m_vRPN. Only reuse
+		// the bytecode once ParseString() has completed successfully.
+		if (m_pParseFormula != &ParserBase::ParseString)
 		{
 			ParseCmdCode();
 		}
@@ -1901,14 +2028,24 @@ namespace mu
 #ifdef DEBUG_OMP_STUFF
 		int ct = 0;
 #endif
-		omp_set_num_threads(nMaxThreads);
+		std::exception_ptr pError;
 
 		const int chunkSize = std::max(nBulkSize/nMaxThreads, 1);
-#pragma omp parallel for schedule(static, chunkSize) private(nThreadID)
+#pragma omp parallel for schedule(static, chunkSize) private(nThreadID) num_threads(nMaxThreads)
 		for (i = 0; i < nBulkSize; ++i)
 		{
 			nThreadID = omp_get_thread_num();
-			results[i] = ParseCmdCodeBulk(i, nThreadID);
+
+			// An exception that leaves the parallel region terminates the program
+			try
+			{
+				results[i] = ParseCmdCodeBulk(i, nThreadID);
+			}
+			catch (...)
+			{
+#pragma omp critical
+				pError = std::current_exception();
+			}
 
 #ifdef DEBUG_OMP_STUFF
 #pragma omp critical
@@ -1932,6 +2069,9 @@ namespace mu
 
 		fclose(pFile);
 #endif
+
+		if (pError)
+			std::rethrow_exception(pError);
 
 #else
 		for (i = 0; i < nBulkSize; ++i)

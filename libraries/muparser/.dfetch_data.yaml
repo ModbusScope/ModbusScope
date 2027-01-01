@@ -1,10 +1,10 @@
 # This is a generated file by dfetch. Don't edit this, but edit the manifest.
 # For more info see https://dfetch.rtfd.io/en/latest/getting_started.html
 dfetch:
-  branch: master
-  hash: 14011a73ae26b9580c42f6363fa23a67
-  last_fetch: 31/01/2025, 19:57:09
+  branch: main
+  hash: da5f04b1a051a0ec9b9bcab9aa084ae7
+  last_fetch: 01/01/2027, 19:13:46
   patch: ''
   remote_url: https://github.com/beltoforion/muparser
-  revision: 8285496c9951d1c7c71e175f9e2c9cfe9ca9c969
-  tag: ''
+  revision: ''
+  tag: v2.4.0

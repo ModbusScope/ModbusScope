@@ -5,7 +5,7 @@
    |  Y Y  \  |  /  |_> > __ \|  | \/\___ \\  ___/|  | \/
    |__|_|  /____/|   __(____  /__|  /____  >\___  >__|
 		 \/      |__|       \/           \/     \/
-   Copyright (C) 2004 - 2022 Ingo Berg
+   Copyright (C) 2026 Ingo Berg
 
 	Redistribution and use in source and binary forms, with or without modification, are permitted
 	provided that the following conditions are met:
@@ -26,6 +26,7 @@
 	OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -33,6 +34,7 @@
 #include <string>
 
 #include "muParserTokenReader.h"
+#include "muParserTemplateMagic.h"
 #include "muParserBase.h"
 
 #if defined(_MSC_VER)
@@ -50,6 +52,21 @@ namespace mu
 
 	// Forward declaration
 	class ParserBase;
+
+	namespace
+	{
+		/** \brief Check for a non printable character that is no whitespace.
+
+			Control characters are no part of an expression. Only the whitespace among them
+			(tab, line feed, vertical tab, form feed and carriage return) is skipped like a
+			space, every other one is rejected.
+			(see https://en.cppreference.com/w/cpp/string/byte/isprint)
+		*/
+		inline bool IsInvalidChar(char_type ch)
+		{
+			return (ch > 0 && ch < 9) || (ch >= 14 && ch <= 31);
+		}
+	}
 
 	/** \brief Copy constructor.
 
@@ -270,9 +287,8 @@ namespace mu
 		// Ignore all non printable characters when reading the expression
 		while (szExpr[m_iPos] > 0 && szExpr[m_iPos] <= 0x20)
 		{
-			// 14-31 are control characters. I donÄt want to have to deal with such strings at all!
-			// (see https://en.cppreference.com/w/cpp/string/byte/isprint)
-			if (szExpr[m_iPos] >= 14 && szExpr[m_iPos] <= 31)
+			// I don't want to have to deal with such strings at all!
+			if (IsInvalidChar(szExpr[m_iPos]))
 				Error(ecINVALID_CHARACTERS_FOUND, m_iPos);
 
 			++m_iPos;
@@ -466,10 +482,13 @@ namespace mu
 					if (m_iSynFlags & noBO)
 						Error(ecUNEXPECTED_PARENS, m_iPos, pOprtDef[i]);
 
-					if (m_lastTok.GetCode() == cmFUNC)
+					if (m_lastTok.GetCode() == cmFUNC || m_lastTok.GetCode() == cmFUNC_BULK)
 						m_iSynFlags = noOPT | noEND | noARG_SEP | noPOSTOP | noASSIGN | noIF | noELSE;
 					else
 						m_iSynFlags = noBC | noOPT | noEND | noARG_SEP | noPOSTOP | noASSIGN | noIF | noELSE;
+
+					if ((int)m_bracketStack.size() >= MaxNestingDepth)
+						Error(ecNESTING_LIMIT, m_iPos, pOprtDef[i]);
 
 					m_bracketStack.push(cmBO);
 					break;
@@ -590,22 +609,11 @@ namespace mu
 			if (m_iSynFlags & noINFIXOP)
 				Error(ecUNEXPECTED_OPERATOR, m_iPos, a_Tok.GetAsString());
 
-			m_iSynFlags = noPOSTOP | noINFIXOP | noOPT | noBC | noSTR | noASSIGN | noARG_SEP;
+			m_iSynFlags |= noPOSTOP | noINFIXOP | noOPT | noBC | noSTR | noASSIGN | noARG_SEP;
 			return true;
 		}
 
 		return false;
-
-		/*
-			a_Tok.Set(item->second, sTok);
-			m_iPos = (int)iEnd;
-
-			if (m_iSynFlags & noINFIXOP)
-			  Error(ecUNEXPECTED_OPERATOR, m_iPos, a_Tok.GetAsString());
-
-			m_iSynFlags = noPOSTOP | noINFIXOP | noOPT | noBC | noSTR | noASSIGN;
-			return true;
-		*/
 	}
 
 
@@ -631,6 +639,12 @@ namespace mu
 		if (szFormula[iEnd] != '(')
 			return false;
 
+		// fix for #164: https://github.com/beltoforion/muparser/issues/164
+		if (m_lastTok.GetFuncAddr() == generic_callable_type{ (erased_fun_type)&MathImpl<value_type>::UnaryPlus, nullptr })
+		{
+			Error(ecUNARY_PLUS_IN_FRONT_OF_FUNCTION, m_iPos, strTok);
+		}
+
 		a_Tok.Set(item->second, strTok);
 
 		m_iPos = (int)iEnd;
@@ -648,19 +662,20 @@ namespace mu
 	*/
 	bool ParserTokenReader::IsOprt(token_type& a_Tok)
 	{
-		const char_type* const szExpr = m_strFormula.c_str();
 		string_type strTok;
 
 		auto iEnd = ExtractOperatorToken(strTok, (std::size_t)m_iPos);
 		if (iEnd == m_iPos)
 			return false;
 
-		// Check if the operator is a built in operator, if so ignore it here
+		// Built in operators take precedence over shorter user defined ones ("a&&b" with a user defined "&")
+		std::size_t nBuiltInLen = 0;
 		const char_type** const pOprtDef = m_pParser->GetOprtDef();
 		for (int i = 0; m_pParser->HasBuiltInOprt() && pOprtDef[i]; ++i)
 		{
-			if (string_type(pOprtDef[i]) == strTok)
-				return false;
+			const string_type sOprt(pOprtDef[i]);
+			if (m_strFormula.compare((std::size_t)m_iPos, sOprt.length(), sOprt) == 0)
+				nBuiltInLen = std::max(nBuiltInLen, sOprt.length());
 		}
 
 		// Note:
@@ -673,7 +688,7 @@ namespace mu
 		for (; it != m_pOprtDef->rend(); ++it)
 		{
 			const string_type& sID = it->first;
-			if (sID == string_type(szExpr + m_iPos, szExpr + m_iPos + sID.length()))
+			if (sID.length() > nBuiltInLen && m_strFormula.compare((std::size_t)m_iPos, sID.length(), sID) == 0)
 			{
 				a_Tok.Set(it->second, strTok);
 
@@ -864,8 +879,10 @@ namespace mu
 		m_iPos = iEnd;
 		if (!m_pParser->m_vStringVarBuf.size())
 			Error(ecINTERNAL_ERROR);
-
-		a_Tok.SetString(m_pParser->m_vStringVarBuf[item->second], m_pParser->m_vStringVarBuf.size());
+		
+		auto strVal = m_pParser->m_vStringVarBuf[item->second];
+		m_pParser->m_vStringBuf.push_back(strVal);
+		a_Tok.SetString(strVal, m_pParser->m_vStringBuf.size()-1);
 
 		m_iSynFlags = noANY ^ (noBC | noOPT | noEND | noARG_SEP);
 		return true;
@@ -875,7 +892,7 @@ namespace mu
 
 	/** \brief Check wheter a token at a given position is an undefined variable.
 
-		\param a_Tok [out] If a variable tom_pParser->m_vStringBufken has been found it will be placed here.
+		\param a_Tok [out] If a variable token has been found it will be placed here.
 		  \return true if a variable token has been found.
 		\throw nothrow
 	*/
@@ -899,6 +916,9 @@ namespace mu
 		if (m_pFactory)
 		{
 			value_type* fVar = m_pFactory(strTok.c_str(), m_pFactoryData);
+			if (fVar == nullptr)
+				Error(ecINVALID_VAR_PTR, m_iPos, strTok);
+
 			a_Tok.SetVar(fVar, strTok);
 
 			// Do not use m_pParser->DefineVar( strTok, fVar );
@@ -919,7 +939,7 @@ namespace mu
 		m_iPos = iEnd;
 
 		// Call the variable factory in order to let it define a new parser variable
-		m_iSynFlags = noVAL | noVAR | noFUN | noBO | noPOSTOP | noINFIXOP | noSTR;
+		m_iSynFlags = noVAL | noVAR | noFUN | noBO | noINFIXOP | noSTR;
 		return true;
 	}
 
@@ -936,29 +956,29 @@ namespace mu
 		if (m_strFormula[m_iPos] != '"')
 			return false;
 
-		string_type strBuf(&m_strFormula[(std::size_t)m_iPos + 1]);
-		std::size_t iEnd(0), iSkip(0);
-
-		// parser over escaped '\"' end replace them with '"'
-		for (iEnd = (int)strBuf.find(_T('\"')); iEnd != 0 && iEnd != string_type::npos; iEnd = (int)strBuf.find(_T('\"'), iEnd))
+		string_type strTok;
+		std::size_t pos = (std::size_t)m_iPos + 1;
+		while (m_strFormula[pos] != '"')
 		{
-			if (strBuf[iEnd - 1] != '\\') break;
-			strBuf.replace(iEnd - 1, 2, _T("\""));
-			iSkip++;
+			if (m_strFormula[pos] == '\0')
+				Error(ecUNTERMINATED_STRING, m_iPos, _T("\""));
+
+			if (IsInvalidChar(m_strFormula[pos]))
+				Error(ecINVALID_CHARACTERS_FOUND, (int)pos);
+
+			// Only a backslash immediately before a quote is an escape.
+			if (m_strFormula[pos] == '\\' && m_strFormula[pos + 1] == '"')
+				++pos;
+			strTok += m_strFormula[pos++];
 		}
-
-		if (iEnd == string_type::npos)
-			Error(ecUNTERMINATED_STRING, m_iPos, _T("\""));
-
-		string_type strTok(strBuf.begin(), strBuf.begin() + iEnd);
 
 		if (m_iSynFlags & noSTR)
 			Error(ecUNEXPECTED_STR, m_iPos, strTok);
 
 		m_pParser->m_vStringBuf.push_back(strTok); // Store string in internal buffer
-		a_Tok.SetString(strTok, m_pParser->m_vStringBuf.size());
+		a_Tok.SetString(strTok, m_pParser->m_vStringBuf.size()-1);
 
-		m_iPos += (int)strTok.length() + 2 + (int)iSkip;  // +2 for quotes; +iSkip for escape characters 
+		m_iPos = (int)pos + 1;
 		m_iSynFlags = noANY ^ (noARG_SEP | noBC | noOPT | noEND);
 
 		return true;

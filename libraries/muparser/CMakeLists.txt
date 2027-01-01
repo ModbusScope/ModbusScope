@@ -12,8 +12,8 @@ project(muParserProject)
 
 # Bump versions on release
 set(MUPARSER_VERSION_MAJOR 2)
-set(MUPARSER_VERSION_MINOR 3)
-set(MUPARSER_VERSION_PATCH 5)
+set(MUPARSER_VERSION_MINOR 4)
+set(MUPARSER_VERSION_PATCH 0)
 set(MUPARSER_VERSION ${MUPARSER_VERSION_MAJOR}.${MUPARSER_VERSION_MINOR}.${MUPARSER_VERSION_PATCH})
 
 # Build options
@@ -23,7 +23,7 @@ option(ENABLE_WIDE_CHAR "Enable wide character support" OFF)
 option(BUILD_SHARED_LIBS "Build shared/static libs" ON)
 
 if(ENABLE_OPENMP)
-    find_package(OpenMP REQUIRED)
+    find_package(OpenMP REQUIRED COMPONENTS CXX)
 endif()
 
 # Credit: https://stackoverflow.com/questions/2368811/how-to-set-warning-level-in-cmake/3818084
@@ -42,7 +42,7 @@ elseif(CMAKE_COMPILER_IS_GNUCC OR CMAKE_COMPILER_IS_GNUCXX)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wno-long-long -pedantic")
 endif()
 
-FILE(GLOB_RECURSE MUPARSER_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp") #all .cpp
+FILE(GLOB_RECURSE MUPARSER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp") #all .cpp
 add_library(muparser ${MUPARSER_SOURCES})
 
 # Use the headers in the build-tree or the installed ones
@@ -77,7 +77,8 @@ endif()
 
 set_target_properties(muparser PROPERTIES
     VERSION ${MUPARSER_VERSION}
-    SOVERSION ${MUPARSER_VERSION_MAJOR}
+    # Patch releases keep the binary interface, a new minor version may change it.
+    SOVERSION ${MUPARSER_VERSION_MAJOR}.${MUPARSER_VERSION_MINOR}
 )
 
 if(ENABLE_SAMPLES)
@@ -123,7 +124,7 @@ write_basic_package_version_file(
 )
 configure_file(muparserConfig.cmake.in
     "${CMAKE_CURRENT_BINARY_DIR}/muparserConfig.cmake"
-    COPYONLY
+    @ONLY
 )
 install(EXPORT muparser-export
     FILE muparser-targets.cmake
@@ -158,4 +159,9 @@ if (BUILD_TESTING)
     add_executable (t_ParserTest test/t_ParserTest.cpp)
     target_link_libraries(t_ParserTest muparser)
     add_test (NAME ParserTest COMMAND t_ParserTest)
+
+    # Tests for the C API (muParserDLL)
+    add_executable (t_CApiTest test/t_CApiTest.c)
+    target_link_libraries(t_CApiTest muparser)
+    add_test (NAME CApiTest COMMAND t_CApiTest)
 endif()

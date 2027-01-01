@@ -5,7 +5,7 @@
    |  Y Y  \  |  /  |_> > __ \|  | \/\___ \\  ___/|  | \/
    |__|_|  /____/|   __(____  /__|  /____  >\___  >__|
 		 \/      |__|       \/           \/     \/
-   Copyright (C) 2004 - 2022 Ingo Berg
+   Copyright (C) 2004 - 2026 Ingo Berg
 
 	Redistribution and use in source and binary forms, with or without modification, are permitted
 	provided that the following conditions are met:
@@ -58,6 +58,9 @@ namespace mu
 
 			static value_type f0() { return 42; };
 
+			// Bulk mode callback without numeric arguments
+			static value_type BulkIdx(int nBulkIdx, int) { return (value_type)nBulkIdx; };
+
 			// Multiarg callbacks
 			static value_type f1of1(value_type v) { return v; };
 
@@ -88,6 +91,9 @@ namespace mu
 			static value_type sign(value_type v) { return -v; }
 			static value_type add(value_type v1, value_type v2) { return v1 + v2; }
 			static value_type land(value_type v1, value_type v2) { return (int)v1 & (int)v2; }
+
+			// Variable factory that fails to create a variable
+			static value_type* NullVarFactory(const char_type*, void*) { return nullptr; }
 
 
 			static value_type FirstArg(const value_type* a_afArg, int a_iArgc)
@@ -135,6 +141,12 @@ namespace mu
 			{
 				return 123;
 			}
+
+			static value_type StrLen(const char_type* val)
+			{
+				return std::char_traits<char_type>::length(val);
+			}
+
 
 			static value_type StrFun1(const char_type* v1)
 			{
@@ -244,6 +256,18 @@ namespace mu
 				return reinterpret_cast<std::intptr_t>(data) + fRes;
 			}
 
+			static value_type MultStrFun(const char_type* a_szStr, const value_type* a_afArg, int a_iArgc)
+			{
+				if (!a_iArgc)
+					throw mu::Parser::exception_type(_T("too few arguments for function multstrfun."));
+
+				value_type fRes = 0;
+				for (int i = 0; i < a_iArgc; ++i)
+					fRes += a_afArg[i];
+
+				return fRes;
+			}
+
 			int TestNames();
 			int TestSyntax();
 			int TestMultiArg();
@@ -260,7 +284,11 @@ namespace mu
 			int TestOssFuzzTestCases();
 			int TestOptimizer();
 			int TestLocalization();
-			
+			int TestIssue165();
+			int TestIssue168();
+			int TestIssue180();
+			int TestIssue181();
+
 			void Abort() const;
 
 		public:
@@ -275,12 +303,14 @@ namespace mu
 
 			// Test Double Parser
 			int EqnTest(const string_type& a_str, double a_fRes, bool a_fPass);
+			int EqnTestStrFun(const string_type& a_str, double a_fRes, bool a_fPass);
 			int EqnTestWithVarChange(const string_type& a_str, double a_fRes1, double a_fVar1,	double a_fRes2,	double a_fVar2);
 			int EqnTestLocalized(const string_type& a_str, double a_fRes);
 			int ThrowTest(const string_type& a_str, int a_iErrc, bool a_bFail = true);
 
 			// Test Int Parser
 			int EqnTestInt(const string_type& a_str, double a_fRes, bool a_fPass);
+			int ThrowTestInt(const string_type& a_str, int a_iErrc, bool a_bFail = true);
 
 			// Test Bulkmode
 			int EqnTestBulk(const string_type& a_str, double a_fRes[4], bool a_fPass);
@@ -295,4 +325,3 @@ namespace mu
 #endif
 
 #endif
-
