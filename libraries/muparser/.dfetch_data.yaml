@@ -2,8 +2,8 @@
 # For more info see https://dfetch.rtfd.io/en/latest/getting_started.html
 dfetch:
   branch: main
-  hash: da5f04b1a051a0ec9b9bcab9aa084ae7
-  last_fetch: 01/01/2027, 19:13:46
+  hash: f81c1c742ec6a6725c78c33dd79f5cf3
+  last_fetch: 01/01/2027, 19:56:36
   patch: ''
   remote_url: https://github.com/beltoforion/muparser
   revision: ''

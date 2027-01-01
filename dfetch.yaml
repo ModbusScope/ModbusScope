@@ -16,6 +16,7 @@ manifest:
     - AGENTS.md
     - CLAUDE.md
     - samples
+    - test
 
   - name: qcustomplot
     dst: libraries/qcustomplot
