@@ -68,6 +68,7 @@ private:
     static value_type LogOr(value_type v1, value_type v2);
     static value_type Not(value_type v1);
     static value_type Mod(value_type v1, value_type v2);
+    static value_type UnaryPlus(value_type v);
     static value_type RegVal(value_type v1);
 
     static int IsVal(const char_type* a_szExpr, int* a_iPos, value_type* a_fVal);

@@ -51,6 +51,9 @@ namespace mu
     value_type ParserRegister::LogOr(value_type v1, value_type v2) { return ConvertToInteger(v1) | ConvertToInteger(v2); }
     value_type ParserRegister::Mod(value_type v1, value_type v2) { return ConvertToInteger(v1) % ConvertToInteger(v2); }
 
+    /* muparser rejects its own MathImpl::UnaryPlus in front of a function, and data points are functions (r(N)) */
+    value_type ParserRegister::UnaryPlus(value_type v) { return v; }
+
     value_type ParserRegister::RegVal(value_type v1)
     {
         double intpart;
@@ -224,7 +227,7 @@ namespace mu
 	void ParserRegister::InitOprt()
 	{
         DefineInfixOprt(_T("-"), MathImpl<value_type>::UnaryMinus);
-        DefineInfixOprt(_T("+"), MathImpl<value_type>::UnaryPlus);
+        DefineInfixOprt(_T("+"), UnaryPlus);
 
         DefineOprt(_T("&"), LogAnd, prBAND);
         DefineOprt(_T("|"), LogOr, prBOR);

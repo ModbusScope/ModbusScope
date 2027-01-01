@@ -115,6 +115,9 @@ void TestQMuParser::evaluateSingleRegister_data()
     ADD_REG_TEST("r(0) & 0xFF", 257, 1);
 
     ADD_REG_TEST("r(0)\n+r(0)", 2, 4);
+
+    ADD_REG_TEST("+r(0)", 2, 2);
+    ADD_REG_TEST("1 - +r(0)", 3, -2);
 }
 
 void TestQMuParser::evaluateSingleRegister()
