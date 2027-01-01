@@ -265,6 +265,25 @@ void TestQMuParser::evaluateInvalidHexExpr()
     QCOMPARE(parser.errorType(), QMuParser::ErrorType::SYNTAX);
 }
 
+void TestQMuParser::evaluateHexPrefixWithoutDigits_data()
+{
+    QTest::addColumn<QString>("expression");
+
+    QTest::newRow("sign") << QString("5*0x+2");
+    QTest::newRow("space") << QString("0x ff");
+}
+
+void TestQMuParser::evaluateHexPrefixWithoutDigits()
+{
+    QFETCH(QString, expression);
+
+    QMuParser parser(expression);
+
+    QVERIFY(!parser.evaluate());
+    QCOMPARE(parser.value(), 0);
+    QCOMPARE(parser.errorType(), QMuParser::ErrorType::SYNTAX);
+}
+
 void TestQMuParser::evaluateInvalidBinExpr()
 {
     QMuParser parser("0b");

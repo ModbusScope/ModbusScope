@@ -31,6 +31,7 @@
 
 //--- Standard includes ------------------------------------------------------------------------
 #include <cmath>
+#include <cwctype>
 #include <math.h>       /* floor */
 
 using namespace std;
@@ -133,6 +134,10 @@ namespace mu
     int ParserRegister::IsHexVal(const char_type* a_szExpr, int* a_iPos, value_type* a_fVal)
     {
         if (a_szExpr[1] == 0 || (a_szExpr[0] != '0' || a_szExpr[1] != 'x'))
+            return 0;
+
+        /* The stream would skip whitespace and accept a sign */
+        if (!std::iswxdigit(a_szExpr[2]))
             return 0;
 
         unsigned iVal(0);

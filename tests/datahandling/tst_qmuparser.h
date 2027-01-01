@@ -28,6 +28,8 @@ private slots:
     void evaluateFail();
     void evaluateMuParserException();
     void evaluateInvalidHexExpr();
+    void evaluateHexPrefixWithoutDigits_data();
+    void evaluateHexPrefixWithoutDigits();
     void evaluateInvalidBinExpr();
     void evaluateInvalidBinExpr_2();
     void errorMessageUsesDisplayExpression();
