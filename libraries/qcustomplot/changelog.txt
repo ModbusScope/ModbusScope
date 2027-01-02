@@ -1,7 +1,48 @@
+#### Version 2.1.2 released on 30.12.26 ####
+
+Added features:
+  - Compatibility up to Qt 6.12 (and first beta of Qt 6.13)
+
+Bugfixes:
+  - Fixed moc error "'QCP': illegal use of namespace identifier" with Qt>=6.2, if moc runs without the Qt include paths (https://www.qcustomplot.com/index.php/support/forum/2641)
+  - Fixed aborts in debug builds with Qt>=6.10 (Qt asserts when rounding NaN or very large values), e.g. in scatter plots with many equal values, items far outside the visible range, or date/time axes zoomed out very far
+  - Fixed compile error with Qt4 on MSVC (missing M_SQRT1_2)
+  - Fixed QCPGraph skipping or misplacing NaN gaps in lines, fills and channel fills when using adaptive sampling
+  - QCPGraph doesn't draw misplaced scatters for NaN data points anymore
+  - Fixed crash in QCPAxisRect::plottables, graphs and items, if a plottable or item in the plot had lost its axis (e.g. after QCPAxisRect::removeAxis)
+  - Fixed crash after removing a plottable which had also been added to a second legend
+  - Fixed OpenGL plots appearing too large on High-DPI screens (https://www.qcustomplot.com/index.php/support/forum/2816)
+  - Fixed OpenGL plots showing the content of another plot, when multiple QCustomPlots use OpenGL
+  - Fixed plot being empty or garbled until the next replot, in some cases when the device pixel ratio changes
+  - Fixed scaled background pixmaps being pixelated on High-DPI screens and in scaled exports
+  - QCPScatterStyle now respects the device pixel ratio of its pixmap, which allows sharp pixmap scatters on High-DPI screens
+  - Fixed QCPItemPixmap drawing scaled pixmaps too large, if the pixmap has an own device pixel ratio (e.g. "@2x" files)
+  - Clicks now reach selectable objects behind objects whose selection isn't enabled in QCustomPlot::setInteractions, e.g. data points close to an axis (https://www.qcustomplot.com/index.php/support/forum/1813)
+  - Fixed click signals (e.g. plottableClick) sometimes being emitted for a previously dragged object, when changing the selection rect mode
+  - Fixed QCPItemText::selectTest using the wrong font for selected items
+  - Fixed QCPItemTracer being selectable when positioned far outside the axis range (https://www.qcustomplot.com/index.php/support/forum/2953)
+  - Fixed QCPColorMapData::fill for values other than 0
+  - Axis line endings (QCPAxis::setLowerEnding/setUpperEnding) are now drawn with the axis base pen, instead of the tick or sub-tick pen
+  - Fixed QCPFinancial::timeSeriesToOhlc for very small bins (e.g. milliseconds since 1970 with bins below one second)
+  - Fixed QCPAxisTickerTime and QCPAxisTickerPi labels at very large coordinates
+  - Polar plots: fixed selection of data points between 270 and 360 degrees, pixelToCoord/pixelsToCoords now return angles inside the angular axis range (https://www.qcustomplot.com/index.php/support/forum/2518)
+  - Polar plots: fixed jumps when dragging and zooming the angular axis
+
+Other:
+  - New documentation style with navigation tree, search and redrawn diagrams. Links to the previous documentation still work
+  - Fixed links and F1 help in the Qt help file when used in Qt Creator (https://www.qcustomplot.com/index.php/support/forum/2634)
+  - Releases now include a software bill of materials (SBOM) in CycloneDX and SPDX format
+  - Avoided deprecation warnings with Qt 5.14/5.15 and Qt>=6.9, and enum warnings when compiling as C++20 with Qt5
+  - Amalgamated qcustomplot.h/.cpp don't contain file modification times anymore, so they are reproducible
+  - If moc runs without the Qt include paths on Qt<5.8, QCP::staticMetaObject is now missing at link time. In that case pass moc the include paths or -DQT_VERSION=...
+  - Fixed "plots" and "interactions" example projects with Qt4.6
+  - Scatter pixmap demo in the examples project now shows fusion research data
+  - Various documentation corrections and improvements (https://www.qcustomplot.com/index.php/support/forum/2686, https://www.qcustomplot.com/index.php/support/forum/2040)
+
 #### Version 2.1.1 released on 06.11.22 ####
 
 Added features:
-  - Qt6.4 Compatibility
+  - Qt6.4 Compatibility (https://www.qcustomplot.com/index.php/support/forum/2380)
 
 Bugfixes:
   - dynamically changing device pixel ratios (e.g. when moving between different DPI screens) is handled properly

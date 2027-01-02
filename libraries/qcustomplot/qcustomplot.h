@@ -1,7 +1,7 @@
 /***************************************************************************
 **                                                                        **
 **  QCustomPlot, an easy to use, modern plotting widget for Qt            **
-**  Copyright (C) 2011-2022 Emanuel Eichhammer                            **
+**  Copyright (C) 2011-2026 Emanuel Eichhammer                            **
 **                                                                        **
 **  This program is free software: you can redistribute it and/or modify  **
 **  it under the terms of the GNU General Public License as published by  **
@@ -19,8 +19,8 @@
 ****************************************************************************
 **           Author: Emanuel Eichhammer                                   **
 **  Website/Contact: https://www.qcustomplot.com/                         **
-**             Date: 06.11.22                                             **
-**          Version: 2.1.1                                                **
+**             Date: 30.12.26                                             **
+**          Version: 2.1.2                                                **
 ****************************************************************************/
 
 #ifndef QCUSTOMPLOT_H
@@ -128,11 +128,10 @@ class QCPPolarAxisAngular;
 class QCPPolarGrid;
 class QCPPolarGraph;
 
-/* including file 'src/global.h'            */
-/* modified 2022-11-06T12:45:57, size 18102 */
+/* including file 'src/global.h' */
 
-#define QCUSTOMPLOT_VERSION_STR "2.1.1"
-#define QCUSTOMPLOT_VERSION 0x020101
+#define QCUSTOMPLOT_VERSION_STR "2.1.2"
+#define QCUSTOMPLOT_VERSION 0x020102
 
 // decl definitions for shared library compilation/usage:
 #if defined(QT_STATIC_BUILD)
@@ -158,7 +157,11 @@ class QCPPolarGraph;
 */
 
 // Qt version < 6.2.0: to get metatypes Q_GADGET/Q_ENUMS/Q_FLAGS in namespace we have to make it look like a class during moc-run
-#if QT_VERSION >= 0x060200 // don't use QT_VERSION_CHECK here, some moc versions don't understand it
+// moc must take the same branch as the compiler here. Some build setups run moc without the include paths of Qt,
+// so moc doesn't know QT_VERSION there and takes the branch of the newer Qt versions. That also works with Qt 5.8 to
+// 6.1 (moc writes the meta object which the compiler's branch declares). With Qt older than 5.8, moc ignores
+// Q_NAMESPACE and QCP::staticMetaObject is missing at link time (see changelog of 2.1.2).
+#if !defined(QT_VERSION) || QT_VERSION >= 0x060200 // don't use QT_VERSION_CHECK here, some moc versions don't understand it
 namespace QCP {
   Q_NAMESPACE // this is how to add the staticMetaObject to namespaces in newer Qt versions
 #else // Qt version older than 6.2.0
@@ -350,6 +353,73 @@ inline bool isInvalidData(double value1, double value2)
 
 /*! \internal
   
+  Returns \a image mirrored horizontally and/or vertically. This wraps QImage::mirrored, which Qt
+  deprecates from Qt 6.13 on in favor of QImage::flipped (available since Qt 6.9).
+*/
+inline QImage mirroredImage(const QImage &image, bool horizontal, bool vertical)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+  return image.flipped((horizontal ? Qt::Horizontal : Qt::Orientations()) | (vertical ? Qt::Vertical : Qt::Orientations()));
+#else
+  return image.mirrored(horizontal, vertical);
+#endif
+}
+
+/*! \internal
+  
+  Returns the device pixel ratio of \a pixmap, or 1 with Qt versions that don't have it.
+*/
+inline double pixmapRatio(const QPixmap &pixmap)
+{
+#ifdef QCP_DEVICEPIXELRATIO_SUPPORTED
+  return pixmap.devicePixelRatio();
+#else
+  Q_UNUSED(pixmap)
+  return 1.0;
+#endif
+}
+
+/*! \internal
+  
+  Draws \a pixmap as background of \a rect, scaled to its size according to \a mode, with the top
+  left corner at \a topLeft. The scaled pixmap is kept in \a buffer, so it is only calculated anew
+  when its size changes.
+  
+  If the painter has more than one device pixel per unit (device pixel ratio, or export with a scale
+  factor), the scaled pixmap has a correspondingly higher resolution, as far as \a pixmap provides it.
+  This is not done for \a vectorized painters.
+*/
+inline void drawScaledBackground(QPainter *painter, const QPoint &topLeft, const QRect &rect, const QPixmap &pixmap, QPixmap &buffer, Qt::AspectRatioMode mode, bool vectorized)
+{
+  QSize scaledSize(pixmap.size());
+  scaledSize.scale(rect.size(), mode);
+  if (scaledSize.isEmpty())
+    return;
+  double ratio = 1.0;
+  if (!vectorized)
+    ratio = qMax(1.0, qMin(double(painter->deviceTransform().m11()), pixmap.width()/double(scaledSize.width())));
+  const QSize bufferSize(qRound(scaledSize.width()*ratio), qRound(scaledSize.height()*ratio));
+  if (buffer.size() != bufferSize)
+  {
+    buffer = pixmap.scaled(bufferSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+#ifdef QCP_DEVICEPIXELRATIO_SUPPORTED
+    buffer.setDevicePixelRatio(1.0);
+#endif
+  }
+  const QRect visible = QRect(QPoint(0, 0), rect.size()) & QRect(QPoint(0, 0), scaledSize);
+  if (bufferSize == scaledSize)
+    painter->drawPixmap(topLeft, buffer, visible);
+  else
+  {
+    const bool smoothBefore = painter->testRenderHint(QPainter::SmoothPixmapTransform);
+    painter->setRenderHint(QPainter::SmoothPixmapTransform);
+    painter->drawPixmap(QRectF(topLeft, visible.size()), buffer, QRectF(0, 0, visible.width()*ratio, visible.height()*ratio));
+    painter->setRenderHint(QPainter::SmoothPixmapTransform, smoothBefore);
+  }
+}
+
+/*! \internal
+  
   Sets the specified \a side of \a margins to \a value
   
   \see getMarginValue
@@ -390,7 +460,7 @@ inline int getMarginValue(const QMargins &margins, QCP::MarginSide side)
 // for newer Qt versions we have to declare the enums/flags as metatypes inside the namespace using Q_ENUM_NS/Q_FLAG_NS:
 // if you change anything here, don't forget to change it for older Qt versions below, too,
 // and at the start of the namespace in the fake moc-run class
-#if QT_VERSION >= 0x060200
+#if !defined(QT_VERSION) || QT_VERSION >= 0x060200 // same condition as at the start of the namespace
 Q_ENUM_NS(ExportPen)
 Q_ENUM_NS(ResolutionUnit)
 Q_ENUM_NS(SignDomain)
@@ -434,8 +504,7 @@ Q_DECLARE_METATYPE(QCP::SelectionType)
 /* end of 'src/global.h' */
 
 
-/* including file 'src/vector2d.h'         */
-/* modified 2022-11-06T12:45:56, size 4988 */
+/* including file 'src/vector2d.h' */
 
 class QCP_LIB_DECL QCPVector2D
 {
@@ -509,8 +578,7 @@ inline QDebug operator<< (QDebug d, const QCPVector2D &vec)
 /* end of 'src/vector2d.h' */
 
 
-/* including file 'src/painter.h'          */
-/* modified 2022-11-06T12:45:56, size 4035 */
+/* including file 'src/painter.h' */
 
 class QCP_LIB_DECL QCPPainter : public QPainter
 {
@@ -568,8 +636,7 @@ Q_DECLARE_METATYPE(QCPPainter::PainterMode)
 /* end of 'src/painter.h' */
 
 
-/* including file 'src/paintbuffer.h'      */
-/* modified 2022-11-06T12:45:56, size 5006 */
+/* including file 'src/paintbuffer.h' */
 
 class QCP_LIB_DECL QCPAbstractPaintBuffer
 {
@@ -676,8 +743,7 @@ protected:
 /* end of 'src/paintbuffer.h' */
 
 
-/* including file 'src/layer.h'            */
-/* modified 2022-11-06T12:45:56, size 7038 */
+/* including file 'src/layer.h' */
 
 class QCP_LIB_DECL QCPLayer : public QObject
 {
@@ -825,8 +891,7 @@ private:
 /* end of 'src/layer.h' */
 
 
-/* including file 'src/axis/range.h'       */
-/* modified 2022-11-06T12:45:56, size 5280 */
+/* including file 'src/axis/range.h' */
 
 class QCP_LIB_DECL QCPRange
 {
@@ -943,8 +1008,7 @@ inline const QCPRange operator/(const QCPRange& range, double value)
 /* end of 'src/axis/range.h' */
 
 
-/* including file 'src/selection.h'        */
-/* modified 2022-11-06T12:45:56, size 8569 */
+/* including file 'src/selection.h' */
 
 class QCP_LIB_DECL QCPDataRange
 {
@@ -1147,8 +1211,7 @@ inline QDebug operator<< (QDebug d, const QCPDataSelection &selection)
 /* end of 'src/selection.h' */
 
 
-/* including file 'src/selectionrect.h'    */
-/* modified 2022-11-06T12:45:56, size 3354 */
+/* including file 'src/selectionrect.h' */
 
 class QCP_LIB_DECL QCPSelectionRect : public QCPLayerable
 {
@@ -1201,8 +1264,7 @@ protected:
 /* end of 'src/selectionrect.h' */
 
 
-/* including file 'src/layout.h'            */
-/* modified 2022-11-06T12:45:56, size 14279 */
+/* including file 'src/layout.h' */
 
 class QCP_LIB_DECL QCPMarginGroup : public QObject
 {
@@ -1522,8 +1584,7 @@ Q_DECLARE_METATYPE(QCPLayoutInset::InsetPlacement)
 /* end of 'src/layout.h' */
 
 
-/* including file 'src/lineending.h'       */
-/* modified 2022-11-06T12:45:56, size 4426 */
+/* including file 'src/lineending.h' */
 
 class QCP_LIB_DECL QCPLineEnding
 {
@@ -1587,7 +1648,6 @@ Q_DECLARE_METATYPE(QCPLineEnding::EndingStyle)
 
 
 /* including file 'src/axis/labelpainter.h' */
-/* modified 2022-11-06T12:45:56, size 7086  */
 
 class QCPLabelPainterPrivate
 {
@@ -1726,8 +1786,7 @@ Q_DECLARE_METATYPE(QCPLabelPainterPrivate::AnchorSide)
 /* end of 'src/axis/labelpainter.h' */
 
 
-/* including file 'src/axis/axisticker.h'  */
-/* modified 2022-11-06T12:45:56, size 4230 */
+/* including file 'src/axis/axisticker.h' */
 
 class QCP_LIB_DECL QCPAxisTicker
 {
@@ -1792,7 +1851,6 @@ Q_DECLARE_METATYPE(QSharedPointer<QCPAxisTicker>)
 
 
 /* including file 'src/axis/axistickerdatetime.h' */
-/* modified 2022-11-06T12:45:56, size 3600        */
 
 class QCP_LIB_DECL QCPAxisTickerDateTime : public QCPAxisTicker
 {
@@ -1841,7 +1899,6 @@ protected:
 
 
 /* including file 'src/axis/axistickertime.h' */
-/* modified 2022-11-06T12:45:56, size 3542    */
 
 class QCP_LIB_DECL QCPAxisTickerTime : public QCPAxisTicker
 {
@@ -1893,7 +1950,6 @@ Q_DECLARE_METATYPE(QCPAxisTickerTime::TimeUnit)
 
 
 /* including file 'src/axis/axistickerfixed.h' */
-/* modified 2022-11-06T12:45:56, size 3308     */
 
 class QCP_LIB_DECL QCPAxisTickerFixed : public QCPAxisTicker
 {
@@ -1935,7 +1991,6 @@ Q_DECLARE_METATYPE(QCPAxisTickerFixed::ScaleStrategy)
 
 
 /* including file 'src/axis/axistickertext.h' */
-/* modified 2022-11-06T12:45:56, size 3090    */
 
 class QCP_LIB_DECL QCPAxisTickerText : public QCPAxisTicker
 {
@@ -1973,7 +2028,6 @@ protected:
 
 
 /* including file 'src/axis/axistickerpi.h' */
-/* modified 2022-11-06T12:45:56, size 3911  */
 
 class QCP_LIB_DECL QCPAxisTickerPi : public QCPAxisTicker
 {
@@ -2032,7 +2086,6 @@ Q_DECLARE_METATYPE(QCPAxisTickerPi::FractionStyle)
 
 
 /* including file 'src/axis/axistickerlog.h' */
-/* modified 2022-11-06T12:45:56, size 2594   */
 
 class QCP_LIB_DECL QCPAxisTickerLog : public QCPAxisTicker
 {
@@ -2063,8 +2116,7 @@ protected:
 /* end of 'src/axis/axistickerlog.h' */
 
 
-/* including file 'src/axis/axis.h'         */
-/* modified 2022-11-06T12:45:56, size 20913 */
+/* including file 'src/axis/axis.h' */
 
 class QCP_LIB_DECL QCPGrid :public QCPLayerable
 {
@@ -2491,8 +2543,7 @@ protected:
 /* end of 'src/axis/axis.h' */
 
 
-/* including file 'src/scatterstyle.h'     */
-/* modified 2022-11-06T12:45:56, size 7275 */
+/* including file 'src/scatterstyle.h' */
 
 class QCP_LIB_DECL QCPScatterStyle
 {
@@ -2598,8 +2649,7 @@ Q_DECLARE_METATYPE(QCPScatterStyle::ScatterShape)
 /* end of 'src/scatterstyle.h' */
 
 
-/* including file 'src/datacontainer.h'     */
-/* modified 2022-11-06T12:45:56, size 34305 */
+/* including file 'src/datacontainer.h' */
 
 /*! \relates QCPDataContainer
   Returns whether the sort key of \a a is less than the sort key of \a b.
@@ -2610,7 +2660,7 @@ template <class DataType>
 inline bool qcpLessThanSortKey(const DataType &a, const DataType &b) { return a.sortKey() < b.sortKey(); }
 
 template <class DataType>
-class QCPDataContainer // no QCP_LIB_DECL, template class ends up in header (cpp included below)
+class QCPDataContainer // no QCP_LIB_DECL, template class ends up in header (implementation below)
 {
 public:
   typedef typename QVector<DataType>::const_iterator const_iterator;
@@ -2702,6 +2752,11 @@ protected:
   sort. Failing to do so can not be detected by the container efficiently and will cause both
   rendering artifacts and potential data loss.
 
+  A range-based for loop, e.g. <tt>for (QCPGraphData &d : *graph->data())</tt>, works on a
+  non-const container. It uses the non-const iterators, so the above also applies to changing the
+  sort key inside such a loop. A const container only offers \ref constBegin and \ref constEnd and
+  thus can't be iterated with a range-based for loop.
+
   Implementing one-dimensional plottables that make use of a \ref QCPDataContainer<T> is usually
   done by subclassing from \ref QCPAbstractPlottable1D "QCPAbstractPlottable1D<T>", which
   introduces an according \a mDataContainer member and some convenience methods.
@@ -2762,7 +2817,7 @@ protected:
   Returns a const iterator to the element past the last data point in this container.
 */
 
-/*! \fn QCPDataContainer::iterator QCPDataContainer<DataType>::begin() const
+/*! \fn QCPDataContainer::iterator QCPDataContainer<DataType>::begin()
   
   Returns a non-const iterator to the first data point in this container.
 
@@ -2771,7 +2826,7 @@ protected:
   description of this class.
 */
 
-/*! \fn QCPDataContainer::iterator QCPDataContainer<DataType>::end() const
+/*! \fn QCPDataContainer::iterator QCPDataContainer<DataType>::end()
   
   Returns a non-const iterator to the element past the last data point in this container.
   
@@ -3442,8 +3497,7 @@ void QCPDataContainer<DataType>::performAutoSqueeze()
 /* end of 'src/datacontainer.h' */
 
 
-/* including file 'src/plottable.h'        */
-/* modified 2022-11-06T12:45:56, size 8461 */
+/* including file 'src/plottable.h' */
 
 class QCP_LIB_DECL QCPSelectionDecorator
 {
@@ -3599,8 +3653,7 @@ private:
 /* end of 'src/plottable.h' */
 
 
-/* including file 'src/item.h'             */
-/* modified 2022-11-06T12:45:56, size 9425 */
+/* including file 'src/item.h' */
 
 class QCP_LIB_DECL QCPItemAnchor
 {
@@ -3784,8 +3837,7 @@ private:
 /* end of 'src/item.h' */
 
 
-/* including file 'src/core.h'              */
-/* modified 2022-11-06T12:45:56, size 19304 */
+/* including file 'src/core.h' */
 
 class QCP_LIB_DECL QCustomPlot : public QWidget
 {
@@ -4154,8 +4206,7 @@ ItemType *QCustomPlot::itemAt(const QPointF &pos, bool onlySelectable) const
 /* end of 'src/core.h' */
 
 
-/* including file 'src/plottable1d.h'       */
-/* modified 2022-11-06T12:45:56, size 25638 */
+/* including file 'src/plottable1d.h' */
 
 class QCPPlottableInterface1D
 {
@@ -4175,7 +4226,7 @@ public:
 };
 
 template <class DataType>
-class QCPAbstractPlottable1D : public QCPAbstractPlottable, public QCPPlottableInterface1D // no QCP_LIB_DECL, template class ends up in header (cpp included below)
+class QCPAbstractPlottable1D : public QCPAbstractPlottable, public QCPPlottableInterface1D // no QCP_LIB_DECL, template class ends up in header (implementation below)
 {
   // No Q_OBJECT macro due to template class
   
@@ -4304,7 +4355,7 @@ private:
   Returns the pixel position on the widget surface at which the data point at the given \a index
   appears.
 
-  Usually this corresponds to the point of \ref dataMainKey/\ref dataMainValue, in pixel
+  Usually this corresponds to the point of \ref dataMainKey / \ref dataMainValue, in pixel
   coordinates. However, depending on the plottable, this might be a different apparent position
   than just a coord-to-pixel transform of those values. For example, \ref QCPBars apparent data
   values can be shifted depending on their stacking, bar grouping or configured base value.
@@ -4746,8 +4797,7 @@ void QCPAbstractPlottable1D<DataType>::drawPolyline(QCPPainter *painter, const Q
 /* end of 'src/plottable1d.h' */
 
 
-/* including file 'src/colorgradient.h'    */
-/* modified 2022-11-06T12:45:56, size 7262 */
+/* including file 'src/colorgradient.h' */
 
 class QCP_LIB_DECL QCPColorGradient
 {
@@ -4850,7 +4900,6 @@ Q_DECLARE_METATYPE(QCPColorGradient::GradientPreset)
 
 
 /* including file 'src/selectiondecorator-bracket.h' */
-/* modified 2022-11-06T12:45:56, size 4458           */
 
 class QCP_LIB_DECL QCPSelectionDecoratorBracket : public QCPSelectionDecorator
 {
@@ -4919,7 +4968,6 @@ Q_DECLARE_METATYPE(QCPSelectionDecoratorBracket::BracketStyle)
 
 
 /* including file 'src/layoutelements/layoutelement-axisrect.h' */
-/* modified 2022-11-06T12:45:56, size 7529                      */
 
 class QCP_LIB_DECL QCPAxisRect : public QCPLayoutElement
 {
@@ -5045,7 +5093,6 @@ private:
 
 
 /* including file 'src/layoutelements/layoutelement-legend.h' */
-/* modified 2022-11-06T12:45:56, size 10425                   */
 
 class QCP_LIB_DECL QCPAbstractLegendItem : public QCPLayoutElement
 {
@@ -5263,7 +5310,6 @@ Q_DECLARE_METATYPE(QCPLegend::SelectablePart)
 
 
 /* including file 'src/layoutelements/layoutelement-textelement.h' */
-/* modified 2022-11-06T12:45:56, size 5359                         */
 
 class QCP_LIB_DECL QCPTextElement : public QCPLayoutElement
 {
@@ -5350,7 +5396,6 @@ private:
 
 
 /* including file 'src/layoutelements/layoutelement-colorscale.h' */
-/* modified 2022-11-06T12:45:56, size 5939                        */
 
 
 class QCPColorScaleAxisRectPrivate : public QCPAxisRect
@@ -5458,7 +5503,6 @@ private:
 
 
 /* including file 'src/plottables/plottable-graph.h' */
-/* modified 2022-11-06T12:45:56, size 9316           */
 
 class QCP_LIB_DECL QCPGraphData
 {
@@ -5597,7 +5641,6 @@ Q_DECLARE_METATYPE(QCPGraph::LineStyle)
 
 
 /* including file 'src/plottables/plottable-curve.h' */
-/* modified 2022-11-06T12:45:56, size 7434           */
 
 class QCP_LIB_DECL QCPCurveData
 {
@@ -5712,7 +5755,6 @@ Q_DECLARE_METATYPE(QCPCurve::LineStyle)
 
 
 /* including file 'src/plottables/plottable-bars.h' */
-/* modified 2022-11-06T12:45:56, size 8955          */
 
 class QCP_LIB_DECL QCPBarsGroup : public QObject
 {
@@ -5900,7 +5942,6 @@ Q_DECLARE_METATYPE(QCPBars::WidthType)
 
 
 /* including file 'src/plottables/plottable-statisticalbox.h' */
-/* modified 2022-11-06T12:45:56, size 7522                    */
 
 class QCP_LIB_DECL QCPStatisticalBoxData
 {
@@ -6017,7 +6058,6 @@ protected:
 
 
 /* including file 'src/plottables/plottable-colormap.h' */
-/* modified 2022-11-06T12:45:56, size 7092              */
 
 class QCP_LIB_DECL QCPColorMapData
 {
@@ -6153,7 +6193,6 @@ protected:
 
 
 /* including file 'src/plottables/plottable-financial.h' */
-/* modified 2022-11-06T12:45:56, size 8644               */
 
 class QCP_LIB_DECL QCPFinancialData
 {
@@ -6292,7 +6331,6 @@ Q_DECLARE_METATYPE(QCPFinancial::ChartStyle)
 
 
 /* including file 'src/plottables/plottable-errorbar.h' */
-/* modified 2022-11-06T12:45:56, size 7749              */
 
 class QCP_LIB_DECL QCPErrorBarsData
 {
@@ -6417,7 +6455,6 @@ protected:
 
 
 /* including file 'src/items/item-straightline.h' */
-/* modified 2022-11-06T12:45:56, size 3137        */
 
 class QCP_LIB_DECL QCPItemStraightLine : public QCPAbstractItem
 {
@@ -6459,8 +6496,7 @@ protected:
 /* end of 'src/items/item-straightline.h' */
 
 
-/* including file 'src/items/item-line.h'  */
-/* modified 2022-11-06T12:45:56, size 3429 */
+/* including file 'src/items/item-line.h' */
 
 class QCP_LIB_DECL QCPItemLine : public QCPAbstractItem
 {
@@ -6510,7 +6546,6 @@ protected:
 
 
 /* including file 'src/items/item-curve.h' */
-/* modified 2022-11-06T12:45:56, size 3401 */
 
 class QCP_LIB_DECL QCPItemCurve : public QCPAbstractItem
 {
@@ -6560,8 +6595,7 @@ protected:
 /* end of 'src/items/item-curve.h' */
 
 
-/* including file 'src/items/item-rect.h'  */
-/* modified 2022-11-06T12:45:56, size 3710 */
+/* including file 'src/items/item-rect.h' */
 
 class QCP_LIB_DECL QCPItemRect : public QCPAbstractItem
 {
@@ -6619,8 +6653,7 @@ protected:
 /* end of 'src/items/item-rect.h' */
 
 
-/* including file 'src/items/item-text.h'  */
-/* modified 2022-11-06T12:45:56, size 5576 */
+/* including file 'src/items/item-text.h' */
 
 class QCP_LIB_DECL QCPItemText : public QCPAbstractItem
 {
@@ -6717,7 +6750,6 @@ protected:
 
 
 /* including file 'src/items/item-ellipse.h' */
-/* modified 2022-11-06T12:45:56, size 3890   */
 
 class QCP_LIB_DECL QCPItemEllipse : public QCPAbstractItem
 {
@@ -6779,7 +6811,6 @@ protected:
 
 
 /* including file 'src/items/item-pixmap.h' */
-/* modified 2022-11-06T12:45:56, size 4407  */
 
 class QCP_LIB_DECL QCPItemPixmap : public QCPAbstractItem
 {
@@ -6848,7 +6879,6 @@ protected:
 
 
 /* including file 'src/items/item-tracer.h' */
-/* modified 2022-11-06T12:45:56, size 4811  */
 
 class QCP_LIB_DECL QCPItemTracer : public QCPAbstractItem
 {
@@ -6934,7 +6964,6 @@ Q_DECLARE_METATYPE(QCPItemTracer::TracerStyle)
 
 
 /* including file 'src/items/item-bracket.h' */
-/* modified 2022-11-06T12:45:56, size 3991   */
 
 class QCP_LIB_DECL QCPItemBracket : public QCPAbstractItem
 {
@@ -7000,8 +7029,7 @@ Q_DECLARE_METATYPE(QCPItemBracket::BracketStyle)
 /* end of 'src/items/item-bracket.h' */
 
 
-/* including file 'src/polar/radialaxis.h'  */
-/* modified 2022-11-06T12:45:56, size 12227 */
+/* including file 'src/polar/radialaxis.h' */
 
 
 class QCP_LIB_DECL QCPPolarAxisRadial : public QCPLayerable
@@ -7253,7 +7281,6 @@ Q_DECLARE_METATYPE(QCPPolarAxisRadial::SelectablePart)
 
 
 /* including file 'src/polar/layoutelement-angularaxis.h' */
-/* modified 2022-11-06T12:45:56, size 13461               */
 
 class QCP_LIB_DECL QCPPolarAxisAngular : public QCPLayoutElement
 {
@@ -7525,8 +7552,7 @@ Q_DECLARE_METATYPE(QCPPolarAxisAngular::SelectablePart)
 /* end of 'src/polar/layoutelement-angularaxis.h' */
 
 
-/* including file 'src/polar/polargrid.h'  */
-/* modified 2022-11-06T12:45:56, size 4506 */
+/* including file 'src/polar/polargrid.h' */
 
 class QCP_LIB_DECL QCPPolarGrid :public QCPLayerable
 {
@@ -7606,7 +7632,6 @@ Q_DECLARE_METATYPE(QCPPolarGrid::GridType)
 
 
 /* including file 'src/polar/polargraph.h' */
-/* modified 2022-11-06T12:45:56, size 9606 */
 
 
 class QCP_LIB_DECL QCPPolarLegendItem : public QCPAbstractLegendItem
@@ -7704,7 +7729,7 @@ public:
   bool removeFromLegend() const;
   
   // introduced virtual methods:
-  virtual double selectTest(const QPointF &pos, bool onlySelectable, QVariant *details=0) const; // actually introduced in QCPLayerable as non-pure, but we want to force reimplementation for plottables
+  virtual double selectTest(const QPointF &pos, bool onlySelectable, QVariant *details=0) const Q_DECL_OVERRIDE; // actually introduced in QCPLayerable as non-pure, but we want to force reimplementation for plottables
   virtual QCPPlottableInterface1D *interface1D() { return 0; } // TODO: return this later, when QCPAbstractPolarPlottable is created
   virtual QCPRange getKeyRange(bool &foundRange, QCP::SignDomain inSignDomain=QCP::sdBoth) const;
   virtual QCPRange getValueRange(bool &foundRange, QCP::SignDomain inSignDomain=QCP::sdBoth, const QCPRange &inKeyRange=QCPRange()) const;
@@ -7731,13 +7756,13 @@ protected:
   //QCPSelectionDecorator *mSelectionDecorator;
   
   // introduced virtual methods (later reimplemented TODO from QCPAbstractPolarPlottable):
-  virtual QRect clipRect() const;
-  virtual void draw(QCPPainter *painter);
-  virtual QCP::Interaction selectionCategory() const;
-  void applyDefaultAntialiasingHint(QCPPainter *painter) const;
+  virtual QRect clipRect() const Q_DECL_OVERRIDE;
+  virtual void draw(QCPPainter *painter) Q_DECL_OVERRIDE;
+  virtual QCP::Interaction selectionCategory() const Q_DECL_OVERRIDE;
+  void applyDefaultAntialiasingHint(QCPPainter *painter) const Q_DECL_OVERRIDE;
   // events:
-  virtual void selectEvent(QMouseEvent *event, bool additive, const QVariant &details, bool *selectionStateChanged);
-  virtual void deselectEvent(bool *selectionStateChanged);
+  virtual void selectEvent(QMouseEvent *event, bool additive, const QVariant &details, bool *selectionStateChanged) Q_DECL_OVERRIDE;
+  virtual void deselectEvent(bool *selectionStateChanged) Q_DECL_OVERRIDE;
   // virtual drawing helpers:
   virtual void drawLinePlot(QCPPainter *painter, const QVector<QPointF> &lines) const;
   virtual void drawFill(QCPPainter *painter, QVector<QPointF> *lines) const;

@@ -1,7 +1,7 @@
 /***************************************************************************
 **                                                                        **
 **  QCustomPlot, an easy to use, modern plotting widget for Qt            **
-**  Copyright (C) 2011-2022 Emanuel Eichhammer                            **
+**  Copyright (C) 2011-2026 Emanuel Eichhammer                            **
 **                                                                        **
 **  This program is free software: you can redistribute it and/or modify  **
 **  it under the terms of the GNU General Public License as published by  **
@@ -19,15 +19,14 @@
 ****************************************************************************
 **           Author: Emanuel Eichhammer                                   **
 **  Website/Contact: https://www.qcustomplot.com/                         **
-**             Date: 06.11.22                                             **
-**          Version: 2.1.1                                                **
+**             Date: 30.12.26                                             **
+**          Version: 2.1.2                                                **
 ****************************************************************************/
 
 #include "qcustomplot.h"
 
 
-/* including file 'src/vector2d.cpp'       */
-/* modified 2022-11-06T12:45:56, size 7973 */
+/* including file 'src/vector2d.cpp' */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPVector2D
@@ -271,8 +270,7 @@ QCPVector2D &QCPVector2D::operator-=(const QCPVector2D &vector)
 /* end of 'src/vector2d.cpp' */
 
 
-/* including file 'src/painter.cpp'        */
-/* modified 2022-11-06T12:45:56, size 8656 */
+/* including file 'src/painter.cpp' */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPPainter
@@ -488,8 +486,7 @@ void QCPPainter::makeNonCosmetic()
 /* end of 'src/painter.cpp' */
 
 
-/* including file 'src/paintbuffer.cpp'     */
-/* modified 2022-11-06T12:45:56, size 18915 */
+/* including file 'src/paintbuffer.cpp' */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPAbstractPaintBuffer
@@ -678,7 +675,7 @@ QCPPaintBufferPixmap::~QCPPaintBufferPixmap()
 QCPPainter *QCPPaintBufferPixmap::startPainting()
 {
   QCPPainter *result = new QCPPainter(&mBuffer);
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+#if QT_VERSION < QT_VERSION_CHECK(5, 0, 0) // only Qt 4 can paint pixmaps with an OpenGL engine that looks at this hint, the raster engine ignores it
   result->setRenderHint(QPainter::HighQualityAntialiasing);
 #endif
   return result;
@@ -880,8 +877,12 @@ QCPPainter *QCPPaintBufferGlFbo::startPainting()
     context->makeCurrent(context->surface());
   mGlFrameBuffer->bind();
   QCPPainter *result = new QCPPainter(paintDevice.data());
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+#if QT_VERSION < QT_VERSION_CHECK(5, 14, 0)
   result->setRenderHint(QPainter::HighQualityAntialiasing);
+#elif QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+  // Qt 5.14 deprecates the name QPainter::HighQualityAntialiasing, but the OpenGL paint engine of Qt 5 still acts on
+  // the hint (it keeps multisampling switched on). Set it by value, so the rendering stays as it was with Qt < 5.14:
+  result->setRenderHint(static_cast<QPainter::RenderHint>(0x08));
 #endif
   return result;
 }
@@ -908,7 +909,25 @@ void QCPPaintBufferGlFbo::draw(QCPPainter *painter) const
     qDebug() << Q_FUNC_INFO << "OpenGL frame buffer object doesn't exist, reallocateBuffer was not called?";
     return;
   }
-  painter->drawImage(0, 0, mGlFrameBuffer->toImage());
+  QSharedPointer<QOpenGLContext> context = mGlContext.toStrongRef();
+  if (!context)
+  {
+    qDebug() << Q_FUNC_INFO << "OpenGL context doesn't exist";
+    return;
+  }
+  
+  // every QCustomPlot has its own context, and the current one may be that of another plot, whose frame buffer would be read:
+  QOpenGLContext *previousContext = QOpenGLContext::currentContext();
+  QSurface *previousSurface = previousContext ? previousContext->surface() : 0;
+  if (previousContext != context.data())
+    context->makeCurrent(context->surface());
+  QImage image = mGlFrameBuffer->toImage();
+  if (previousContext && previousContext != context.data()) // painter may be drawing with it
+    previousContext->makeCurrent(previousSurface);
+#ifdef QCP_DEVICEPIXELRATIO_SUPPORTED
+  image.setDevicePixelRatio(mDevicePixelRatio); // the image has the size of the frame buffer in device pixels, without this it would be drawn larger by the device pixel ratio
+#endif
+  painter->drawImage(0, 0, image);
 }
 
 /* inherits documentation from base class */
@@ -975,8 +994,7 @@ void QCPPaintBufferGlFbo::reallocateBuffer()
 /* end of 'src/paintbuffer.cpp' */
 
 
-/* including file 'src/layer.cpp'           */
-/* modified 2022-11-06T12:45:56, size 37615 */
+/* including file 'src/layer.cpp' */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPLayer
@@ -1480,7 +1498,7 @@ bool QCPLayerable::realVisibility() const
   
   The actual setting of the selection state is not done by this function. This is handled by the
   parent QCustomPlot when the mouseReleaseEvent occurs, and the finally selected object is notified
-  via the \ref selectEvent/\ref deselectEvent methods.
+  via the \ref selectEvent / \ref deselectEvent methods.
   
   \a details is an optional output parameter. Every layerable subclass may place any information
   in \a details. This information will be passed to \ref selectEvent when the parent QCustomPlot
@@ -1835,8 +1853,7 @@ void QCPLayerable::wheelEvent(QWheelEvent *event)
 /* end of 'src/layer.cpp' */
 
 
-/* including file 'src/axis/range.cpp'      */
-/* modified 2022-11-06T12:45:56, size 12221 */
+/* including file 'src/axis/range.cpp' */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPRange
@@ -2157,8 +2174,7 @@ bool QCPRange::validRange(const QCPRange &range)
 /* end of 'src/axis/range.cpp' */
 
 
-/* including file 'src/selection.cpp'       */
-/* modified 2022-11-06T12:45:56, size 21837 */
+/* including file 'src/selection.cpp' */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPDataRange
@@ -2758,8 +2774,7 @@ QCPDataSelection QCPDataSelection::inverse(const QCPDataRange &outerRange) const
 /* end of 'src/selection.cpp' */
 
 
-/* including file 'src/selectionrect.cpp'  */
-/* modified 2022-11-06T12:45:56, size 9215 */
+/* including file 'src/selectionrect.cpp' */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPSelectionRect
@@ -2987,8 +3002,7 @@ void QCPSelectionRect::draw(QCPPainter *painter)
 /* end of 'src/selectionrect.cpp' */
 
 
-/* including file 'src/layout.cpp'          */
-/* modified 2022-11-06T12:45:56, size 78863 */
+/* including file 'src/layout.cpp' */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPMarginGroup
@@ -4517,7 +4531,7 @@ void QCPLayoutGrid::insertColumn(int newIndex)
   increase top to bottom and then left to right.
 
   For the returned index to be valid, \a row and \a column must be valid indices themselves, i.e.
-  greater or equal to zero and smaller than the current \ref rowCount/\ref columnCount.
+  greater or equal to zero and smaller than the current \ref rowCount / \ref columnCount.
 
   \see indexToRowCol
 */
@@ -5160,8 +5174,7 @@ void QCPLayoutInset::addElement(QCPLayoutElement *element, const QRectF &rect)
 /* end of 'src/layout.cpp' */
 
 
-/* including file 'src/lineending.cpp'      */
-/* modified 2022-11-06T12:45:56, size 11189 */
+/* including file 'src/lineending.cpp' */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPLineEnding
@@ -5255,7 +5268,7 @@ void QCPLineEnding::setInverted(bool inverted)
 /*! \internal
   
   Returns the maximum pixel radius the ending decoration might cover, starting from the position
-  the decoration is drawn at (typically a line ending/\ref QCPItemPosition of an item).
+  the decoration is drawn at (typically a line ending / \ref QCPItemPosition of an item).
   
   This is relevant for clipping. Only omit painting of the decoration when the position where the
   decoration is supposed to be drawn is farther away from the clipping rect than the returned
@@ -5455,7 +5468,6 @@ void QCPLineEnding::draw(QCPPainter *painter, const QCPVector2D &pos, double ang
 
 
 /* including file 'src/axis/labelpainter.cpp' */
-/* modified 2022-11-06T12:45:56, size 27519   */
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -5622,7 +5634,7 @@ int QCPLabelPainterPrivate::size() const
   {
     QFontMetrics fontMetrics(labelFont);
     QRect bounds;
-    bounds = fontMetrics.boundingRect(0, 0, 0, 0, Qt::TextDontClip | Qt::AlignHCenter | Qt::AlignVCenter, label);
+    bounds = fontMetrics.boundingRect(0, 0, 0, 0, static_cast<int>(Qt::TextDontClip) | Qt::AlignHCenter | Qt::AlignVCenter, label);
     result += bounds.height() + labelPadding;
   }
 
@@ -5743,6 +5755,7 @@ void QCPLabelPainterPrivate::drawLabelMaybeCached(QCPPainter *painter, const QFo
 
 QPointF QCPLabelPainterPrivate::getAnchorPos(const QPointF &tickPos)
 {
+  const double sqrtHalf = 0.70710678118654752440; // not M_SQRT1_2, which Qt 4 doesn't define for MSVC
   switch (mAnchorMode)
   {
     case amRectangular:
@@ -5753,10 +5766,10 @@ QPointF QCPLabelPainterPrivate::getAnchorPos(const QPointF &tickPos)
         case asRight:  return tickPos+QPointF(-mPadding, 0);
         case asTop:    return tickPos+QPointF(0, mPadding);
         case asBottom: return tickPos+QPointF(0, -mPadding);
-        case asTopLeft:     return tickPos+QPointF(mPadding*M_SQRT1_2, mPadding*M_SQRT1_2);
-        case asTopRight:    return tickPos+QPointF(-mPadding*M_SQRT1_2, mPadding*M_SQRT1_2);
-        case asBottomRight: return tickPos+QPointF(-mPadding*M_SQRT1_2, -mPadding*M_SQRT1_2);
-        case asBottomLeft:  return tickPos+QPointF(mPadding*M_SQRT1_2, -mPadding*M_SQRT1_2);
+        case asTopLeft:     return tickPos+QPointF(mPadding*sqrtHalf, mPadding*sqrtHalf);
+        case asTopRight:    return tickPos+QPointF(-mPadding*sqrtHalf, mPadding*sqrtHalf);
+        case asBottomRight: return tickPos+QPointF(-mPadding*sqrtHalf, -mPadding*sqrtHalf);
+        case asBottomLeft:  return tickPos+QPointF(mPadding*sqrtHalf, -mPadding*sqrtHalf);
         default: qDebug() << Q_FUNC_INFO << "invalid mode for anchor side: " << mAnchorSide; break;
       }
       break;
@@ -5808,7 +5821,7 @@ void QCPLabelPainterPrivate::drawText(QCPPainter *painter, const QPointF &pos, c
     painter->drawText(labelData.baseBounds.width()+1, 0, labelData.expBounds.width(), labelData.expBounds.height(), Qt::TextDontClip,  labelData.expPart);
   } else
   {
-    painter->drawText(0, 0, labelData.totalBounds.width(), labelData.totalBounds.height(), Qt::TextDontClip | Qt::AlignHCenter, labelData.basePart);
+    painter->drawText(0, 0, labelData.totalBounds.width(), labelData.totalBounds.height(), static_cast<int>(Qt::TextDontClip) | Qt::AlignHCenter, labelData.basePart);
   }
   
   /* Debug code to draw label bounding boxes, baseline, and capheight
@@ -5898,7 +5911,7 @@ QCPLabelPainterPrivate::LabelData QCPLabelPainterPrivate::getTickLabelData(const
   } else // useBeautifulPowers == false
   {
     result.basePart = text;
-    result.totalBounds = baseFontMetrics.boundingRect(0, 0, 0, 0, Qt::TextDontClip | Qt::AlignHCenter, result.basePart);
+    result.totalBounds = baseFontMetrics.boundingRect(0, 0, 0, 0, static_cast<int>(Qt::TextDontClip) | Qt::AlignHCenter, result.basePart);
   }
   result.totalBounds.moveTopLeft(QPoint(0, 0));
   applyAnchorTransform(result);
@@ -6058,7 +6071,6 @@ void QCPLabelPainterPrivate::analyzeFontMetrics()
 
 
 /* including file 'src/axis/axisticker.cpp' */
-/* modified 2022-11-06T12:45:56, size 18693 */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPAxisTicker
@@ -6478,7 +6490,6 @@ double QCPAxisTicker::cleanMantissa(double input) const
 
 
 /* including file 'src/axis/axistickerdatetime.cpp' */
-/* modified 2022-11-06T12:45:56, size 18829         */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPAxisTickerDateTime
@@ -6527,9 +6538,6 @@ double QCPAxisTicker::cleanMantissa(double input) const
 QCPAxisTickerDateTime::QCPAxisTickerDateTime() :
   mDateTimeFormat(QLatin1String("hh:mm:ss\ndd.MM.yy")),
   mDateTimeSpec(Qt::LocalTime),
-# if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
-  mTimeZone(QTimeZone::LocalTime),
-# endif
   mDateStrategy(dsNone)
 {
   setTickCount(4);
@@ -6593,23 +6601,6 @@ void QCPAxisTickerDateTime::setDateTimeFormat(const QString &format)
 void QCPAxisTickerDateTime::setDateTimeSpec(Qt::TimeSpec spec)
 {
   mDateTimeSpec = spec;
-# if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
-  switch (spec) {
-  case Qt::LocalTime:
-    mTimeZone = QTimeZone(QTimeZone::LocalTime);
-    break;
-  case Qt::OffsetFromUTC:
-    // There's no offset to be used
-    qWarning() << "QCPAxisTickerDateTime treating QT::OffsetFromUTC as QT::UTC";
-    // FALLTHROUGH
-  case Qt::UTC:
-    mTimeZone = QTimeZone(QTimeZone::UTC);
-    break;
-  default:
-    // If it's Qt::TimeZone, ignore and hope setTimeZone is/was called
-    break;
-  }
-# endif
 }
 
 # if QT_VERSION >= QT_VERSION_CHECK(5, 2, 0)
@@ -6702,6 +6693,8 @@ double QCPAxisTickerDateTime::getTickStep(const QCPRange &range)
 int QCPAxisTickerDateTime::getSubTickCount(double tickStep)
 {
   int result = QCPAxisTicker::getSubTickCount(tickStep);
+  if (tickStep >= (std::numeric_limits<int>::max)()) // far beyond the steps below, and can't be rounded to an int
+    return result;
   switch (qRound(tickStep)) // hand chosen subticks for specific minute/hour/day/week/month range (as specified in getTickStep)
   {
     case 5*60: result = 4; break;
@@ -6739,8 +6732,13 @@ QString QCPAxisTickerDateTime::getTickLabel(double tick, const QLocale &locale, 
 {
   Q_UNUSED(precision)
   Q_UNUSED(formatChar)
-# if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
-  return locale.toString(keyToDateTime(tick).toTimeZone(mTimeZone), mDateTimeFormat);
+# if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0) // QDateTime::toTimeSpec is deprecated since Qt 6.9, the QTimeZone replacements for the time specs exist since Qt 6.5
+  if (mDateTimeSpec == Qt::TimeZone)
+    return locale.toString(keyToDateTime(tick).toTimeZone(mTimeZone), mDateTimeFormat);
+  else if (mDateTimeSpec == Qt::LocalTime)
+    return locale.toString(keyToDateTime(tick).toLocalTime(), mDateTimeFormat);
+  else
+    return locale.toString(keyToDateTime(tick).toUTC(), mDateTimeFormat);
 # elif QT_VERSION >= QT_VERSION_CHECK(5, 2, 0)
   if (mDateTimeSpec == Qt::TimeZone)
     return locale.toString(keyToDateTime(tick).toTimeZone(mTimeZone), mDateTimeFormat);
@@ -6851,28 +6849,15 @@ double QCPAxisTickerDateTime::dateTimeToKey(const QDate &date, Qt::TimeSpec time
   return QDateTime(date, QTime(0, 0), timeSpec).toMSecsSinceEpoch()/1000.0;
 # elif QT_VERSION < QT_VERSION_CHECK(6, 5, 0)
   return date.startOfDay(timeSpec).toMSecsSinceEpoch()/1000.0;
-# else
-  switch (timeSpec) {
-  case Qt::TimeZone:
-    // No QTimeZone was passed in, so this is treated as Qt::LocalTime in
-    // the deprecated function:
-    // https://doc.qt.io/qt-6/qdatetime-obsolete.html
-  case Qt::LocalTime:
-    return date.startOfDay().toMSecsSinceEpoch()/1000.0;
-  case Qt::OffsetFromUTC:
-    // No offset was passed in, treating as zero per deprecated function.
-  case Qt::UTC:
-    return date.startOfDay(QTimeZone(QTimeZone::UTC)).toMSecsSinceEpoch()/1000.0;
-  default:
-    Q_UNREACHABLE();
-  }
+# else // QDate::startOfDay(Qt::TimeSpec) is deprecated since Qt 6.9, the QTimeZone replacements for the time specs exist since Qt 6.5
+  const bool utc = timeSpec == Qt::UTC || timeSpec == Qt::OffsetFromUTC; // an offset can't be passed here, so it is zero
+  return date.startOfDay(QTimeZone(utc ? QTimeZone::UTC : QTimeZone::LocalTime)).toMSecsSinceEpoch()/1000.0;
 # endif
 }
 /* end of 'src/axis/axistickerdatetime.cpp' */
 
 
 /* including file 'src/axis/axistickertime.cpp' */
-/* modified 2022-11-06T12:45:56, size 11745     */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPAxisTickerTime
@@ -7053,6 +7038,8 @@ double QCPAxisTickerTime::getTickStep(const QCPRange &range)
 int QCPAxisTickerTime::getSubTickCount(double tickStep)
 {
   int result = QCPAxisTicker::getSubTickCount(tickStep);
+  if (tickStep >= (std::numeric_limits<int>::max)()) // far beyond the steps below, and can't be rounded to an int
+    return result;
   switch (qRound(tickStep)) // hand chosen subticks for specific minute/hour/day range (as specified in getTickStep)
   {
     case 5*60: result = 4; break;
@@ -7097,7 +7084,11 @@ QString QCPAxisTickerTime::getTickLabel(double tick, const QLocale &locale, QCha
   for (int i = mSmallestUnit; i <= mBiggestUnit; ++i)
   {
     TimeUnit iUnit = static_cast<TimeUnit>(i);
-    replaceUnit(result, iUnit, qRound(iUnit == mBiggestUnit ? restValues[iUnit] : values[iUnit]));
+    const double value = iUnit == mBiggestUnit ? restValues[iUnit] : values[iUnit];
+    if (value < (std::numeric_limits<int>::max)())
+      replaceUnit(result, iUnit, qRound(value));
+    else // only possible for the biggest unit
+      result.replace(mFormatPattern.value(iUnit), QString::number(value, 'f', 0));
   }
   if (negative)
     result.prepend(QLatin1Char('-'));
@@ -7121,7 +7112,6 @@ void QCPAxisTickerTime::replaceUnit(QString &text, QCPAxisTickerTime::TimeUnit u
 
 
 /* including file 'src/axis/axistickerfixed.cpp' */
-/* modified 2022-11-06T12:45:56, size 5575       */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPAxisTickerFixed
@@ -7223,7 +7213,6 @@ double QCPAxisTickerFixed::getTickStep(const QCPRange &range)
 
 
 /* including file 'src/axis/axistickertext.cpp' */
-/* modified 2022-11-06T12:45:56, size 8742      */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPAxisTickerText
@@ -7440,7 +7429,6 @@ QVector<double> QCPAxisTickerText::createTickVector(double tickStep, const QCPRa
 
 
 /* including file 'src/axis/axistickerpi.cpp' */
-/* modified 2022-11-06T12:45:56, size 11177   */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPAxisTickerPi
@@ -7562,10 +7550,10 @@ QString QCPAxisTickerPi::getTickLabel(double tick, const QLocale &locale, QChar 
   if (mPeriodicity > 0)
     tickInPis = fmod(tickInPis, mPeriodicity);
   
-  if (mFractionStyle != fsFloatingPoint && mPiTickStep > 0.09 && mPiTickStep < 50)
+  int denominator = 1000;
+  if (mFractionStyle != fsFloatingPoint && mPiTickStep > 0.09 && mPiTickStep < 50 && qAbs(tickInPis)*denominator < (std::numeric_limits<int>::max)())
   {
     // simply construct fraction from decimal like 1.234 -> 1234/1000 and then simplify fraction, smaller digits are irrelevant due to mPiTickStep conditional above
-    int denominator = 1000;
     int numerator = qRound(tickInPis*denominator);
     simplifyFraction(numerator, denominator);
     if (qAbs(numerator) == 1 && denominator == 1)
@@ -7727,7 +7715,6 @@ QString QCPAxisTickerPi::unicodeSubscript(int number) const
 
 
 /* including file 'src/axis/axistickerlog.cpp' */
-/* modified 2022-11-06T12:45:56, size 7890     */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPAxisTickerLog
@@ -7867,8 +7854,7 @@ QVector<double> QCPAxisTickerLog::createTickVector(double tickStep, const QCPRan
 /* end of 'src/axis/axistickerlog.cpp' */
 
 
-/* including file 'src/axis/axis.cpp'       */
-/* modified 2022-11-06T12:45:56, size 99911 */
+/* including file 'src/axis/axis.cpp' */
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -8228,10 +8214,10 @@ void QCPGrid::drawSubGridLines(QCPPainter *painter) const
 /* end of documentation of signals */
 
 /*!
-  Constructs an Axis instance of Type \a type for the axis rect \a parent.
+  Constructs an Axis instance of type \a type for the axis rect \a parent.
   
   Usually it isn't necessary to instantiate axes directly, because you can let QCustomPlot create
-  them for you with \ref QCPAxisRect::addAxis. If you want to use own QCPAxis-subclasses however,
+  them for you with \ref QCPAxisRect::addAxis. If you want to use your own QCPAxis-subclasses however,
   create them manually and then inject them also via \ref QCPAxisRect::addAxis.
 */
 QCPAxis::QCPAxis(QCPAxisRect *parent, AxisType type) :
@@ -8401,7 +8387,7 @@ QCPLineEnding QCPAxis::upperEnding() const
   See the documentation of \ref QCPAxisTickerLog about the details of logarithmic axis tick
   creation.
   
-  \ref setNumberPrecision
+  \see setNumberPrecision
 */
 void QCPAxis::setScaleType(QCPAxis::ScaleType type)
 {
@@ -8470,7 +8456,7 @@ void QCPAxis::setSelectableParts(const SelectableParts &selectable)
   
   This function can change the selection state of a part, independent of the \ref setSelectableParts setting.
   
-  emits the \ref selectionChanged signal when \a selected is different from the previous selection state.
+  Emits the \ref selectionChanged signal when \a selected is different from the previous selection state.
   
   \see SelectablePart, setSelectableParts, selectTest, setSelectedBasePen, setSelectedTickPen, setSelectedSubTickPen,
   setSelectedTickLabelFont, setSelectedLabelFont, setSelectedTickLabelColor, setSelectedLabelColor
@@ -8617,10 +8603,12 @@ void QCPAxis::setTicker(QSharedPointer<QCPAxisTicker> ticker)
 /*!
   Sets whether tick marks are displayed.
 
-  Note that setting \a show to false does not imply that tick labels are invisible, too. To achieve
-  that, see \ref setTickLabels.
+  Note that setting \a show to false hides the tick labels and the sub-ticks of this axis as well,
+  independent of \ref setTickLabels and \ref setSubTicks. To keep the tick labels but not draw the
+  tick marks, leave ticks enabled and set their length to zero (\ref setTickLength, \ref
+  setSubTickLength) or their pen to \c Qt::NoPen (\ref setTickPen, \ref setSubTickPen).
   
-  \see setSubTicks
+  \see setTickLabels, setSubTicks
 */
 void QCPAxis::setTicks(bool show)
 {
@@ -8633,6 +8621,8 @@ void QCPAxis::setTicks(bool show)
 
 /*!
   Sets whether tick labels are displayed. Tick labels are the numbers drawn next to tick marks.
+  
+  Tick labels are only displayed while ticks are enabled, see \ref setTicks.
 */
 void QCPAxis::setTickLabels(bool show)
 {
@@ -8705,7 +8695,7 @@ void QCPAxis::setTickLabelRotation(double degrees)
   
   The usual and default setting is \ref lsOutside. Very compact plots sometimes require tick labels
   to be inside the axis rect, to save space. If \a side is set to \ref lsInside, the tick labels
-  appear on the inside are additionally clipped to the axis rect.
+  appear on the inside and are additionally clipped to the axis rect.
 */
 void QCPAxis::setTickLabelSide(LabelSide side)
 {
@@ -8805,8 +8795,8 @@ void QCPAxis::setNumberFormat(const QString &formatCode)
 
 /*!
   Sets the precision of the tick label numbers. See QLocale::toString(double i, char f, int prec)
-  for details. The effect of precisions are most notably for number Formats starting with 'e', see
-  \ref setNumberFormat
+  for details. The effect of the precision is most notable for number formats starting with 'e', see
+  \ref setNumberFormat.
 */
 void QCPAxis::setNumberPrecision(int precision)
 {
@@ -8864,7 +8854,7 @@ void QCPAxis::setTickLengthOut(int outside)
 /*!
   Sets whether sub tick marks are displayed.
   
-  Sub ticks are only potentially visible if (major) ticks are also visible (see \ref setTicks)
+  Sub ticks are only potentially visible if (major) ticks are also visible (see \ref setTicks).
   
   \see setTicks
 */
@@ -8922,7 +8912,7 @@ void QCPAxis::setSubTickLengthOut(int outside)
 }
 
 /*!
-  Sets the pen, the axis base line is drawn with.
+  Sets the pen the axis base line is drawn with.
   
   \see setTickPen, setSubTickPen
 */
@@ -8932,7 +8922,7 @@ void QCPAxis::setBasePen(const QPen &pen)
 }
 
 /*!
-  Sets the pen, tick marks will be drawn with.
+  Sets the pen tick marks will be drawn with.
   
   \see setTickLength, setBasePen
 */
@@ -8942,9 +8932,9 @@ void QCPAxis::setTickPen(const QPen &pen)
 }
 
 /*!
-  Sets the pen, subtick marks will be drawn with.
+  Sets the pen subtick marks will be drawn with.
   
-  \see setSubTickCount, setSubTickLength, setBasePen
+  \see setSubTicks, setSubTickLength, setBasePen
 */
 void QCPAxis::setSubTickPen(const QPen &pen)
 {
@@ -9005,7 +8995,7 @@ void QCPAxis::setLabelPadding(int padding)
 /*!
   Sets the padding of the axis.
 
-  When \ref QCPAxisRect::setAutoMargins is enabled, the padding is the additional outer most space,
+  When \ref QCPAxisRect::setAutoMargins is enabled, the padding is the additional outermost space
   that is left blank.
   
   The axis padding has no meaning if \ref QCPAxisRect::setAutoMargins is disabled.
@@ -9025,7 +9015,7 @@ void QCPAxis::setPadding(int padding)
   Sets the offset the axis has to its axis rect side.
   
   If an axis rect side has multiple axes and automatic margin calculation is enabled for that side,
-  only the offset of the inner most axis has meaning (even if it is set to be invisible). The
+  only the offset of the innermost axis has meaning (even if it is set to be invisible). The
   offset of the other, outer axes is controlled automatically, to place them at appropriate
   positions.
 */
@@ -9546,12 +9536,12 @@ void QCPAxis::deselectEvent(bool *selectionStateChanged)
 /*! \internal
   
   This mouse event reimplementation provides the functionality to let the user drag individual axes
-  exclusively, by startig the drag on top of the axis.
+  exclusively, by starting the drag on top of the axis.
 
   For the axis to accept this event and perform the single axis drag, the parent \ref QCPAxisRect
   must be configured accordingly, i.e. it must allow range dragging in the orientation of this axis
   (\ref QCPAxisRect::setRangeDrag) and this axis must be a draggable axis (\ref
-  QCPAxisRect::setRangeDragAxes)
+  QCPAxisRect::setRangeDragAxes).
   
   \seebaseclassmethod
   
@@ -9587,7 +9577,7 @@ void QCPAxis::mousePressEvent(QMouseEvent *event, const QVariant &details)
 /*! \internal
   
   This mouse event reimplementation provides the functionality to let the user drag individual axes
-  exclusively, by startig the drag on top of the axis.
+  exclusively, by starting the drag on top of the axis.
   
   \seebaseclassmethod
   
@@ -9621,7 +9611,7 @@ void QCPAxis::mouseMoveEvent(QMouseEvent *event, const QPointF &startPos)
 /*! \internal
   
   This mouse event reimplementation provides the functionality to let the user drag individual axes
-  exclusively, by startig the drag on top of the axis.
+  exclusively, by starting the drag on top of the axis.
   
   \seebaseclassmethod
   
@@ -9650,7 +9640,7 @@ void QCPAxis::mouseReleaseEvent(QMouseEvent *event, const QPointF &startPos)
   For the axis to accept this event and perform the single axis zoom, the parent \ref QCPAxisRect
   must be configured accordingly, i.e. it must allow range zooming in the orientation of this axis
   (\ref QCPAxisRect::setRangeZoom) and this axis must be a zoomable axis (\ref
-  QCPAxisRect::setRangeZoomAxes)
+  QCPAxisRect::setRangeZoomAxes).
   
   \seebaseclassmethod
   
@@ -10042,6 +10032,7 @@ void QCPAxisPainterPrivate::draw(QCPPainter *painter)
   // draw axis base endings:
   bool antialiasingBackup = painter->antialiasing();
   painter->setAntialiasing(true); // always want endings to be antialiased, even if base and ticks themselves aren't
+  painter->setPen(basePen); // the endings belong to the base line, not to the ticks or subticks drawn last
   painter->setBrush(QBrush(basePen.color()));
   QCPVector2D baseLineVector(baseLine.dx(), baseLine.dy());
   if (lowerEnding.style() != QCPLineEnding::esNone)
@@ -10089,7 +10080,7 @@ void QCPAxisPainterPrivate::draw(QCPPainter *painter)
       QTransform oldTransform = painter->transform();
       painter->translate((origin.x()-margin-labelBounds.height()), origin.y());
       painter->rotate(-90);
-      painter->drawText(0, 0, axisRect.height(), labelBounds.height(), Qt::TextDontClip | Qt::AlignCenter, label);
+      painter->drawText(0, 0, axisRect.height(), labelBounds.height(), static_cast<int>(Qt::TextDontClip) | Qt::AlignCenter, label);
       painter->setTransform(oldTransform);
     }
     else if (type == QCPAxis::atRight)
@@ -10097,13 +10088,13 @@ void QCPAxisPainterPrivate::draw(QCPPainter *painter)
       QTransform oldTransform = painter->transform();
       painter->translate((origin.x()+margin+labelBounds.height()), origin.y()-axisRect.height());
       painter->rotate(90);
-      painter->drawText(0, 0, axisRect.height(), labelBounds.height(), Qt::TextDontClip | Qt::AlignCenter, label);
+      painter->drawText(0, 0, axisRect.height(), labelBounds.height(), static_cast<int>(Qt::TextDontClip) | Qt::AlignCenter, label);
       painter->setTransform(oldTransform);
     }
     else if (type == QCPAxis::atTop)
-      painter->drawText(origin.x(), origin.y()-margin-labelBounds.height(), axisRect.width(), labelBounds.height(), Qt::TextDontClip | Qt::AlignCenter, label);
+      painter->drawText(origin.x(), origin.y()-margin-labelBounds.height(), axisRect.width(), labelBounds.height(), static_cast<int>(Qt::TextDontClip) | Qt::AlignCenter, label);
     else if (type == QCPAxis::atBottom)
-      painter->drawText(origin.x(), origin.y()+margin, axisRect.width(), labelBounds.height(), Qt::TextDontClip | Qt::AlignCenter, label);
+      painter->drawText(origin.x(), origin.y()+margin, axisRect.width(), labelBounds.height(), static_cast<int>(Qt::TextDontClip) | Qt::AlignCenter, label);
   }
   
   // set selection boxes:
@@ -10194,7 +10185,7 @@ int QCPAxisPainterPrivate::size()
   {
     QFontMetrics fontMetrics(labelFont);
     QRect bounds;
-    bounds = fontMetrics.boundingRect(0, 0, 0, 0, Qt::TextDontClip | Qt::AlignHCenter | Qt::AlignVCenter, label);
+    bounds = fontMetrics.boundingRect(0, 0, 0, 0, static_cast<int>(Qt::TextDontClip) | Qt::AlignHCenter | Qt::AlignVCenter, label);
     result += bounds.height() + labelPadding;
   }
 
@@ -10363,7 +10354,7 @@ void QCPAxisPainterPrivate::drawTickLabel(QCPPainter *painter, double x, double 
   } else
   {
     painter->setFont(labelData.baseFont);
-    painter->drawText(0, 0, labelData.totalBounds.width(), labelData.totalBounds.height(), Qt::TextDontClip | Qt::AlignHCenter, labelData.basePart);
+    painter->drawText(0, 0, labelData.totalBounds.width(), labelData.totalBounds.height(), static_cast<int>(Qt::TextDontClip) | Qt::AlignHCenter, labelData.basePart);
   }
   
   // reset painter settings to what it was before:
@@ -10435,7 +10426,7 @@ QCPAxisPainterPrivate::TickLabelData QCPAxisPainterPrivate::getTickLabelData(con
   } else // useBeautifulPowers == false
   {
     result.basePart = text;
-    result.totalBounds = QFontMetrics(result.baseFont).boundingRect(0, 0, 0, 0, Qt::TextDontClip | Qt::AlignHCenter, result.basePart);
+    result.totalBounds = QFontMetrics(result.baseFont).boundingRect(0, 0, 0, 0, static_cast<int>(Qt::TextDontClip) | Qt::AlignHCenter, result.basePart);
   }
   result.totalBounds.moveTopLeft(QPoint(0, 0)); // want bounding box aligned top left at origin, independent of how it was created, to make further processing simpler
   
@@ -10585,8 +10576,7 @@ void QCPAxisPainterPrivate::getMaxTickLabelSize(const QFont &font, const QString
 /* end of 'src/axis/axis.cpp' */
 
 
-/* including file 'src/scatterstyle.cpp'    */
-/* modified 2022-11-06T12:45:56, size 17466 */
+/* including file 'src/scatterstyle.cpp' */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPScatterStyle
@@ -10858,7 +10848,9 @@ void QCPScatterStyle::setBrush(const QBrush &brush)
 /*!
   Sets the pixmap that will be drawn as scatter point to \a pixmap.
   
-  Note that \ref setSize does not influence the appearance of the pixmap.
+  Note that \ref setSize does not influence the appearance of the pixmap. To have it drawn sharply
+  on High-DPI screens and in scaled exports, use a pixmap with more pixels and set its device pixel
+  ratio (QPixmap::setDevicePixelRatio) accordingly.
   
   The scatter shape is automatically set to \ref ssPixmap.
 */
@@ -11033,8 +11025,8 @@ void QCPScatterStyle::drawShape(QCPPainter *painter, double x, double y) const
     }
     case ssPixmap:
     {
-      const double widthHalf = mPixmap.width()*0.5;
-      const double heightHalf = mPixmap.height()*0.5;
+      const double widthHalf = mPixmap.width()/QCP::pixmapRatio(mPixmap)*0.5;
+      const double heightHalf = mPixmap.height()/QCP::pixmapRatio(mPixmap)*0.5;
 #if QT_VERSION < QT_VERSION_CHECK(4, 8, 0)
       const QRectF clipRect = painter->clipRegion().boundingRect().adjusted(-widthHalf, -heightHalf, widthHalf, heightHalf);
 #else
@@ -11058,8 +11050,7 @@ void QCPScatterStyle::drawShape(QCPPainter *painter, double x, double y) const
 /* end of 'src/scatterstyle.cpp' */
 
 
-/* including file 'src/plottable.cpp'       */
-/* modified 2022-11-06T12:45:56, size 38818 */
+/* including file 'src/plottable.cpp' */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPSelectionDecorator
@@ -12029,8 +12020,7 @@ void QCPAbstractPlottable::deselectEvent(bool *selectionStateChanged)
 /* end of 'src/plottable.cpp' */
 
 
-/* including file 'src/item.cpp'            */
-/* modified 2022-11-06T12:45:56, size 49486 */
+/* including file 'src/item.cpp' */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPItemAnchor
@@ -13301,8 +13291,7 @@ QCP::Interaction QCPAbstractItem::selectionCategory() const
 /* end of 'src/item.cpp' */
 
 
-/* including file 'src/core.cpp'             */
-/* modified 2022-11-06T12:45:56, size 127625 */
+/* including file 'src/core.cpp' */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCustomPlot
@@ -13895,9 +13884,15 @@ void QCustomPlot::setAutoAddPlottableToLegend(bool on)
   To allow multiple objects to be selected by holding the selection modifier (\ref
   setMultiSelectModifier), set the flag \ref QCP::iMultiSelect.
   
+  If several objects lie on top of each other at the clicked position, the topmost one that the
+  user can select is selected. Objects above it which are not selectable (e.g. \ref
+  QCPAbstractItem::setSelectable), or whose kind of selection is not enabled here, don't keep the
+  click from reaching it.
+  
   \note In addition to the selection mechanism presented here, QCustomPlot always emits
   corresponding signals, when an object is clicked or double clicked. see \ref plottableClick and
-  \ref plottableDoubleClick for example.
+  \ref plottableDoubleClick for example. These signals are independent of the selection mechanism:
+  they are emitted for the topmost object at the clicked position, whether it is selectable or not.
   
   \see setInteraction, setSelectionTolerance
 */
@@ -14167,6 +14162,12 @@ void QCustomPlot::setViewport(const QRect &rect)
   Normally, this doesn't need to be set manually, because it is initialized with the regular \a
   QWidget::devicePixelRatio which is configured by Qt to fit the display device (e.g. 1 for normal
   displays, 2 for High-DPI displays).
+  
+  The paint buffers follow the device pixel ratio of the widget: whenever the widget is painted and
+  its device pixel ratio differs from the one of the buffers (e.g. after the window was moved to a
+  screen with a different ratio), the buffers are set to the ratio of the widget and the plot is
+  replotted. So a \a ratio that differs from the one of the widget only lasts until the widget is
+  painted the next time.
 
   Device pixel ratios are supported by Qt only for Qt versions since 5.4. If this method is called
   when QCustomPlot is being used with older Qt versions, outputs an according qDebug message and
@@ -14306,7 +14307,8 @@ QCPAbstractPlottable *QCustomPlot::plottable()
 
 /*!
   Removes the specified plottable from the plot and deletes it. If necessary, the corresponding
-  legend item is also removed from the default legend (QCustomPlot::legend).
+  legend item is also removed from the default legend (QCustomPlot::legend), and from any other
+  legend that is placed in the layout of the plot.
   
   Returns true on success.
   
@@ -14322,6 +14324,15 @@ bool QCustomPlot::removePlottable(QCPAbstractPlottable *plottable)
   
   // remove plottable from legend:
   plottable->removeFromLegend();
+  // and from every other legend in the layout, its legend item there would be left with a pointer to the deleted plottable:
+  if (mPlotLayout)
+  {
+    foreach (QCPLegend *otherLegend, mPlotLayout->findChildren<QCPLegend*>())
+    {
+      if (otherLegend != legend)
+        plottable->removeFromLegend(otherLegend);
+    }
+  }
   // special handling for QCPGraphs to maintain the simple graph interface:
   if (QCPGraph *graph = qobject_cast<QCPGraph*>(plottable))
     mGraphs.removeOne(graph);
@@ -14348,7 +14359,8 @@ bool QCustomPlot::removePlottable(int index)
 
 /*!
   Removes all plottables from the plot and deletes them. Corresponding legend items are also
-  removed from the default legend (QCustomPlot::legend).
+  removed from the default legend (QCustomPlot::legend), and from any other legend that is placed
+  in the layout of the plot.
   
   Returns the number of plottables removed.
   
@@ -14482,9 +14494,10 @@ QCPGraph *QCustomPlot::addGraph(QCPAxis *keyAxis, QCPAxis *valueAxis)
 
 /*!
   Removes the specified \a graph from the plot and deletes it. If necessary, the corresponding
-  legend item is also removed from the default legend (QCustomPlot::legend). If any other graphs in
-  the plot have a channel fill set towards the removed graph, the channel fill property of those
-  graphs is reset to \c nullptr (no channel fill).
+  legend item is also removed from the default legend (QCustomPlot::legend), and from any other
+  legend that is placed in the layout of the plot. If any other graphs in the plot have a channel
+  fill set towards the removed graph, the channel fill property of those graphs is reset to \c
+  nullptr (no channel fill).
   
   Returns true on success.
   
@@ -14509,7 +14522,8 @@ bool QCustomPlot::removeGraph(int index)
 
 /*!
   Removes all graphs from the plot and deletes them. Corresponding legend items are also removed
-  from the default legend (QCustomPlot::legend).
+  from the default legend (QCustomPlot::legend), and from any other legend that is placed in the
+  layout of the plot.
 
   Returns the number of graphs removed.
   
@@ -15517,7 +15531,8 @@ void QCustomPlot::paintEvent(QPaintEvent *event)
   if (!qFuzzyCompare(mBufferDevicePixelRatio, newDpr))
   {
     setBufferDevicePixelRatio(newDpr);
-    replot(QCustomPlot::rpQueuedRefresh);
+    // if this paint event comes from inside a replot (immediate refresh), a replot here would be ignored and leave the new buffers empty, so queue it:
+    replot(mReplotting ? QCustomPlot::rpQueuedReplot : QCustomPlot::rpQueuedRefresh);
     return;
   }
 #endif
@@ -15525,8 +15540,8 @@ void QCustomPlot::paintEvent(QPaintEvent *event)
   QCPPainter painter(this);
   if (painter.isActive())
   {
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-  painter.setRenderHint(QPainter::HighQualityAntialiasing); // to make Antialiasing look good if using the OpenGL graphicssystem
+#if QT_VERSION < QT_VERSION_CHECK(5, 0, 0)
+  painter.setRenderHint(QPainter::HighQualityAntialiasing); // to make Antialiasing look good if using the OpenGL graphicssystem (which only Qt 4 has)
 #endif
     if (mBackgroundBrush.style() != Qt::NoBrush)
       painter.fillRect(mViewport, mBackgroundBrush);
@@ -15616,6 +15631,7 @@ void QCustomPlot::mousePressEvent(QMouseEvent *event)
   // save some state to tell in releaseEvent whether it was a click:
   mMouseHasMoved = false;
   mMousePressPos = event->pos();
+  mMouseSignalLayerable = nullptr; // may be left over from a press that didn't end as a click (e.g. a drag), and must not get the click signal of this one
   
   if (mSelectionRect && mSelectionRectMode != QCP::srmNone)
   {
@@ -15697,13 +15713,7 @@ void QCustomPlot::mouseReleaseEvent(QMouseEvent *event)
   {
     if (mSelectionRect && mSelectionRect->isActive()) // a simple click shouldn't successfully finish a selection rect, so cancel it here
       mSelectionRect->cancel();
-
-    /* CHANGE for ModbusScope
-     * Don't process click event when modifier is pressed (except for multi select)
-     */
-    bool modifier = event->modifiers() & (~mMultiSelectModifier);
-
-    if (event->button() == Qt::LeftButton && !modifier)
+    if (event->button() == Qt::LeftButton)
       processPointSelection(event);
     
     // emit specialized click signals of QCustomPlot instance:
@@ -15847,12 +15857,7 @@ void QCustomPlot::drawBackground(QCPPainter *painter)
   {
     if (mBackgroundScaled)
     {
-      // check whether mScaledBackground needs to be updated:
-      QSize scaledSize(mBackgroundPixmap.size());
-      scaledSize.scale(mViewport.size(), mBackgroundScaledMode);
-      if (mScaledBackgroundPixmap.size() != scaledSize)
-        mScaledBackgroundPixmap = mBackgroundPixmap.scaled(mViewport.size(), mBackgroundScaledMode, Qt::SmoothTransformation);
-      painter->drawPixmap(mViewport.topLeft(), mScaledBackgroundPixmap, QRect(0, 0, mViewport.width(), mViewport.height()) & mScaledBackgroundPixmap.rect());
+      QCP::drawScaledBackground(painter, mViewport.topLeft(), mViewport, mBackgroundPixmap, mScaledBackgroundPixmap, mBackgroundScaledMode, painter->modes().testFlag(QCPPainter::pmVectorized));
     } else
     {
       painter->drawPixmap(mViewport.topLeft(), mBackgroundPixmap, QRect(0, 0, mViewport.width(), mViewport.height()));
@@ -16197,19 +16202,35 @@ void QCustomPlot::processRectZoom(QRect rect, QMouseEvent *event)
   QCPLayerable::selectEvent. All other layerables receive a QCPLayerable::deselectEvent (unless the
   multi-select modifier was pressed, see \ref setMultiSelectModifier).
 
-  In this method the hit layerable is determined a second time using \ref layerableAt (after the
-  one in \ref mousePressEvent), because we want \a onlySelectable set to true this time. This
+  In this method the hit layerable is determined a second time using \ref layerableListAt (after
+  the one in \ref mousePressEvent), because we want \a onlySelectable set to true this time. This
   implies that the mouse event grabber (mMouseEventLayerable) may be a different one from the
   clicked layerable determined here. For example, if a non-selectable layerable is in front of a
   selectable layerable at the click position, the front layerable will receive mouse events but the
   selectable one in the back will receive the \ref QCPLayerable::selectEvent.
+  
+  A layerable whose selection category (\ref QCPLayerable::selectionCategory) is not enabled in the
+  interactions (\ref setInteractions) can't be selected by the user either, so it is passed over in
+  the same way: the click selects the topmost layerable below it that can be selected.
 
   \see processRectSelection, QCPLayerable::selectTest
 */
 void QCustomPlot::processPointSelection(QMouseEvent *event)
 {
+  // the clicked layerable is the topmost one that is selectable and whose selection category is enabled in the interactions:
   QVariant details;
-  QCPLayerable *clickedLayerable = layerableAt(event->pos(), true, &details);
+  QCPLayerable *clickedLayerable = nullptr;
+  QList<QVariant> candidateDetails;
+  const QList<QCPLayerable*> candidates = layerableListAt(event->pos(), true, &candidateDetails);
+  for (int i=0; i<candidates.size(); ++i)
+  {
+    if (mInteractions.testFlag(candidates.at(i)->selectionCategory()))
+    {
+      clickedLayerable = candidates.at(i);
+      details = candidateDetails.at(i);
+      break;
+    }
+  }
   bool selectionStateChanged = false;
   bool additive = mInteractions.testFlag(QCP::iMultiSelect) && event->modifiers().testFlag(mMultiSelectModifier);
   // deselect all other layerables if not additive selection:
@@ -16228,7 +16249,7 @@ void QCustomPlot::processPointSelection(QMouseEvent *event)
       }
     }
   }
-  if (clickedLayerable && mInteractions.testFlag(clickedLayerable->selectionCategory()))
+  if (clickedLayerable)
   {
     // a layerable was actually clicked, call its selectEvent:
     bool selChanged = false;
@@ -16541,8 +16562,7 @@ void QCustomPlot::toPainter(QCPPainter *painter, int width, int height)
 /* end of 'src/core.cpp' */
 
 
-/* including file 'src/colorgradient.cpp'   */
-/* modified 2022-11-06T12:45:56, size 25408 */
+/* including file 'src/colorgradient.cpp' */
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -17177,7 +17197,6 @@ void QCPColorGradient::updateColorBuffer()
 
 
 /* including file 'src/selectiondecorator-bracket.cpp' */
-/* modified 2022-11-06T12:45:56, size 12308            */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPSelectionDecoratorBracket
@@ -17463,7 +17482,6 @@ QPointF QCPSelectionDecoratorBracket::getPixelCoordinates(const QCPPlottableInte
 
 
 /* including file 'src/layoutelements/layoutelement-axisrect.cpp' */
-/* modified 2022-11-06T12:45:56, size 47193                       */
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -17959,7 +17977,8 @@ QList<QCPAbstractPlottable*> QCPAxisRect::plottables() const
   QList<QCPAbstractPlottable*> result;
   foreach (QCPAbstractPlottable *plottable, mParentPlot->mPlottables)
   {
-    if (plottable->keyAxis()->axisRect() == this || plottable->valueAxis()->axisRect() == this)
+    if ((plottable->keyAxis() && plottable->keyAxis()->axisRect() == this) ||
+        (plottable->valueAxis() && plottable->valueAxis()->axisRect() == this)) // a plottable loses its axes when they are removed
       result.append(plottable);
   }
   return result;
@@ -17979,7 +17998,8 @@ QList<QCPGraph*> QCPAxisRect::graphs() const
   QList<QCPGraph*> result;
   foreach (QCPGraph *graph, mParentPlot->mGraphs)
   {
-    if (graph->keyAxis()->axisRect() == this || graph->valueAxis()->axisRect() == this)
+    if ((graph->keyAxis() && graph->keyAxis()->axisRect() == this) ||
+        (graph->valueAxis() && graph->valueAxis()->axisRect() == this))
       result.append(graph);
   }
   return result;
@@ -18010,8 +18030,8 @@ QList<QCPAbstractItem *> QCPAxisRect::items() const
     foreach (QCPItemPosition *position, item->positions())
     {
       if (position->axisRect() == this ||
-          position->keyAxis()->axisRect() == this ||
-          position->valueAxis()->axisRect() == this)
+          (position->keyAxis() && position->keyAxis()->axisRect() == this) ||
+          (position->valueAxis() && position->valueAxis()->axisRect() == this))
       {
         result.append(item);
         break;
@@ -18488,12 +18508,7 @@ void QCPAxisRect::drawBackground(QCPPainter *painter)
   {
     if (mBackgroundScaled)
     {
-      // check whether mScaledBackground needs to be updated:
-      QSize scaledSize(mBackgroundPixmap.size());
-      scaledSize.scale(mRect.size(), mBackgroundScaledMode);
-      if (mScaledBackgroundPixmap.size() != scaledSize)
-        mScaledBackgroundPixmap = mBackgroundPixmap.scaled(mRect.size(), mBackgroundScaledMode, Qt::SmoothTransformation);
-      painter->drawPixmap(mRect.topLeft()+QPoint(0, -1), mScaledBackgroundPixmap, QRect(0, 0, mRect.width(), mRect.height()) & mScaledBackgroundPixmap.rect());
+      QCP::drawScaledBackground(painter, mRect.topLeft()+QPoint(0, -1), mRect, mBackgroundPixmap, mScaledBackgroundPixmap, mBackgroundScaledMode, painter->modes().testFlag(QCPPainter::pmVectorized));
     } else
     {
       painter->drawPixmap(mRect.topLeft()+QPoint(0, -1), mBackgroundPixmap, QRect(0, 0, mRect.width(), mRect.height()));
@@ -18748,7 +18763,6 @@ void QCPAxisRect::wheelEvent(QWheelEvent *event)
 
 
 /* including file 'src/layoutelements/layoutelement-legend.cpp' */
-/* modified 2022-11-06T12:45:56, size 31762                     */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPAbstractLegendItem
@@ -18949,7 +18963,7 @@ void QCPAbstractLegendItem::deselectEvent(bool *selectionStateChanged)
   name with \ref setFont. Icon padding and border pen is taken from the parent QCPLegend, see \ref
   QCPLegend::setIconBorderPen and \ref QCPLegend::setIconTextPadding.
 
-  The function \ref QCPAbstractPlottable::addToLegend/\ref QCPAbstractPlottable::removeFromLegend
+  The function \ref QCPAbstractPlottable::addToLegend / \ref QCPAbstractPlottable::removeFromLegend
   creates/removes legend items of this type.
   
   Since QCPLegend is based on QCPLayoutGrid, a legend item itself is just a subclass of
@@ -19092,7 +19106,7 @@ QSize QCPPlottableLegendItem::minimumOuterSizeHint() const
   By default, every QCustomPlot has one legend (\ref QCustomPlot::legend) which is placed in the
   inset layout of the main axis rect (\ref QCPAxisRect::insetLayout). To move the legend to another
   position inside the axis rect, use the methods of the \ref QCPLayoutInset. To move the legend
-  outside of the axis rect, place it anywhere else with the \ref QCPLayout/\ref QCPLayoutElement
+  outside of the axis rect, place it anywhere else with the \ref QCPLayout / \ref QCPLayoutElement
   interface.
 */
 
@@ -19672,7 +19686,6 @@ void QCPLegend::parentPlotInitialized(QCustomPlot *parentPlot)
 
 
 /* including file 'src/layoutelements/layoutelement-textelement.cpp' */
-/* modified 2022-11-06T12:45:56, size 12925                          */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPTextElement
@@ -20078,7 +20091,6 @@ QColor QCPTextElement::mainTextColor() const
 
 
 /* including file 'src/layoutelements/layoutelement-colorscale.cpp' */
-/* modified 2022-11-06T12:45:56, size 26531                         */
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -20662,7 +20674,7 @@ void QCPColorScaleAxisRectPrivate::draw(QCPPainter *painter)
     mirrorVert = mParentColorScale->mColorAxis.data()->rangeReversed() && (mParentColorScale->type() == QCPAxis::atLeft || mParentColorScale->type() == QCPAxis::atRight);
   }
   
-  painter->drawImage(rect().adjusted(0, -1, 0, -1), mGradientImage.mirrored(mirrorHorz, mirrorVert));
+  painter->drawImage(rect().adjusted(0, -1, 0, -1), QCP::mirroredImage(mGradientImage, mirrorHorz, mirrorVert));
   QCPAxisRect::draw(painter);
 }
 
@@ -20762,7 +20774,6 @@ void QCPColorScaleAxisRectPrivate::axisSelectableChanged(QCPAxis::SelectablePart
 
 
 /* including file 'src/plottables/plottable-graph.cpp' */
-/* modified 2022-11-06T12:45:57, size 74926            */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPGraphData
@@ -21254,10 +21265,11 @@ void QCPGraph::drawLegendIcon(QCPPainter *painter, const QRectF &rect) const
   {
     applyScattersAntialiasingHint(painter);
     // scale scatter pixmap if it's too large to fit in legend icon rect:
-    if (mScatterStyle.shape() == QCPScatterStyle::ssPixmap && (mScatterStyle.pixmap().size().width() > rect.width() || mScatterStyle.pixmap().size().height() > rect.height()))
+    const double pixmapRatio = QCP::pixmapRatio(mScatterStyle.pixmap());
+    if (mScatterStyle.shape() == QCPScatterStyle::ssPixmap && (mScatterStyle.pixmap().width() > rect.width()*pixmapRatio || mScatterStyle.pixmap().height() > rect.height()*pixmapRatio))
     {
       QCPScatterStyle scaledStyle(mScatterStyle);
-      scaledStyle.setPixmap(scaledStyle.pixmap().scaled(rect.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+      scaledStyle.setPixmap(scaledStyle.pixmap().scaled((rect.size()*pixmapRatio).toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
       scaledStyle.applyTo(painter, mPen);
       scaledStyle.drawShape(painter, QRectF(rect).center());
     } else
@@ -21351,14 +21363,16 @@ void QCPGraph::getScatters(QVector<QPointF> *scatters, const QCPDataRange &dataR
     std::reverse(data.begin(), data.end());
   
   scatters->resize(data.size());
+  int scatterCount = 0; // NaN data points have no scatter, so this may end up smaller than data.size()
   if (keyAxis->orientation() == Qt::Vertical)
   {
     for (int i=0; i<data.size(); ++i)
     {
       if (!qIsNaN(data.at(i).value))
       {
-        (*scatters)[i].setX(valueAxis->coordToPixel(data.at(i).value));
-        (*scatters)[i].setY(keyAxis->coordToPixel(data.at(i).key));
+        (*scatters)[scatterCount].setX(valueAxis->coordToPixel(data.at(i).value));
+        (*scatters)[scatterCount].setY(keyAxis->coordToPixel(data.at(i).key));
+        ++scatterCount;
       }
     }
   } else
@@ -21367,11 +21381,13 @@ void QCPGraph::getScatters(QVector<QPointF> *scatters, const QCPDataRange &dataR
     {
       if (!qIsNaN(data.at(i).value))
       {
-        (*scatters)[i].setX(keyAxis->coordToPixel(data.at(i).key));
-        (*scatters)[i].setY(valueAxis->coordToPixel(data.at(i).value));
+        (*scatters)[scatterCount].setX(keyAxis->coordToPixel(data.at(i).key));
+        (*scatters)[scatterCount].setY(valueAxis->coordToPixel(data.at(i).value));
+        ++scatterCount;
       }
     }
   }
+  scatters->resize(scatterCount);
 }
 
 /*! \internal
@@ -21767,40 +21783,69 @@ void QCPGraph::getOptimizedLineData(QVector<QCPGraphData> *lineData, const QCPGr
     bool keyEpsilonVariable = keyAxis->scaleType() == QCPAxis::stLogarithmic; // indicates whether keyEpsilon needs to be updated after every interval (for log axes)
     int intervalDataCount = 1;
     ++it; // advance iterator to second data point because adaptive sampling works in 1 point retrospect
+    // Note: the following loop finds NaN by comparisons (x != x is only true for NaN) instead of qIsNaN, and data points that stay
+    // in the current interval leave the loop body early. Both keeps the loop as fast for data without NaN as it was without the NaN
+    // handling: function calls in here make compilers keep the working values in memory instead of in registers.
     while (it != end)
     {
       if (it->key < currentIntervalStartKey+keyEpsilon) // data point is still within same pixel, so skip it and expand value span of this cluster if necessary
       {
-        if (it->value < minValue)
-          minValue = it->value;
-        else if (it->value > maxValue)
-          maxValue = it->value;
-        ++intervalDataCount;
-      } else // new pixel interval started
-      {
-        if (intervalDataCount >= 2) // last pixel had multiple data points, consolidate them to a cluster
+        if (it->value >= minValue)
         {
-          if (lastIntervalEndKey < currentIntervalStartKey-keyEpsilon) // last point is further away, so first point of this cluster must be at a real data point
-            lineData->append(QCPGraphData(currentIntervalStartKey+keyEpsilon*0.2, currentIntervalFirstPoint->value));
-          lineData->append(QCPGraphData(currentIntervalStartKey+keyEpsilon*0.25, minValue));
-          lineData->append(QCPGraphData(currentIntervalStartKey+keyEpsilon*0.75, maxValue));
-          if (it->key > currentIntervalStartKey+keyEpsilon*2) // new pixel started further away from previous cluster, so make sure the last point of the cluster is at a real data point
-            lineData->append(QCPGraphData(currentIntervalStartKey+keyEpsilon*0.8, (it-1)->value));
-        } else
-          lineData->append(QCPGraphData(currentIntervalFirstPoint->key, currentIntervalFirstPoint->value));
-        lastIntervalEndKey = (it-1)->key;
-        minValue = it->value;
-        maxValue = it->value;
-        currentIntervalFirstPoint = it;
-        currentIntervalStartKey = keyAxis->pixelToCoord(int(keyAxis->coordToPixel(it->key)+reversedRound));
-        if (keyEpsilonVariable)
-          keyEpsilon = qAbs(currentIntervalStartKey-keyAxis->pixelToCoord(keyAxis->coordToPixel(currentIntervalStartKey)+1.0*reversedFactor));
-        intervalDataCount = 1;
+          if (it->value > maxValue)
+            maxValue = it->value;
+          ++intervalDataCount;
+          ++it;
+          continue;
+        } else if (it->value < minValue)
+        {
+          minValue = it->value;
+          ++intervalDataCount;
+          ++it;
+          continue;
+        } else if ((it->value != it->value) == (minValue != minValue)) // NaN data point in an interval of NaN data points
+        {
+          ++intervalDataCount;
+          ++it;
+          continue;
+        }
+        // otherwise NaN follows on actual values or vice versa. They don't share an interval, because the gap that NaN creates in the line must be preserved
       }
+      // new interval started:
+      if (intervalDataCount >= 2 && (it->value != it->value || minValue != minValue || (currentIntervalFirstPoint != begin && (currentIntervalFirstPoint-1)->value != (currentIntervalFirstPoint-1)->value))) // last interval had multiple data points and is next to a NaN gap (or is one), so place the cluster exactly at its first and last data point, to preserve the extent of the gap
+      {
+        lineData->append(QCPGraphData(currentIntervalFirstPoint->key, currentIntervalFirstPoint->value));
+        lineData->append(QCPGraphData(currentIntervalFirstPoint->key, minValue));
+        lineData->append(QCPGraphData((it-1)->key, maxValue));
+        lineData->append(QCPGraphData((it-1)->key, (it-1)->value));
+      } else if (intervalDataCount >= 2) // last pixel had multiple data points, consolidate them to a cluster
+      {
+        if (lastIntervalEndKey < currentIntervalStartKey-keyEpsilon) // last point is further away, so first point of this cluster must be at a real data point
+          lineData->append(QCPGraphData(currentIntervalStartKey+keyEpsilon*0.2, currentIntervalFirstPoint->value));
+        lineData->append(QCPGraphData(currentIntervalStartKey+keyEpsilon*0.25, minValue));
+        lineData->append(QCPGraphData(currentIntervalStartKey+keyEpsilon*0.75, maxValue));
+        if (it->key > currentIntervalStartKey+keyEpsilon*2) // new pixel started further away from previous cluster, so make sure the last point of the cluster is at a real data point
+          lineData->append(QCPGraphData(currentIntervalStartKey+keyEpsilon*0.8, (it-1)->value));
+      } else
+        lineData->append(QCPGraphData(currentIntervalFirstPoint->key, currentIntervalFirstPoint->value));
+      lastIntervalEndKey = (it-1)->key;
+      minValue = it->value;
+      maxValue = it->value;
+      currentIntervalFirstPoint = it;
+      currentIntervalStartKey = keyAxis->pixelToCoord(int(keyAxis->coordToPixel(it->key)+reversedRound));
+      if (keyEpsilonVariable)
+        keyEpsilon = qAbs(currentIntervalStartKey-keyAxis->pixelToCoord(keyAxis->coordToPixel(currentIntervalStartKey)+1.0*reversedFactor));
+      intervalDataCount = 1;
       ++it;
     }
     // handle last interval:
-    if (intervalDataCount >= 2) // last pixel had multiple data points, consolidate them to a cluster
+    if (intervalDataCount >= 2 && (minValue != minValue || (currentIntervalFirstPoint != begin && (currentIntervalFirstPoint-1)->value != (currentIntervalFirstPoint-1)->value))) // last interval had multiple data points and is next to a NaN gap (or is one), see above
+    {
+      lineData->append(QCPGraphData(currentIntervalFirstPoint->key, currentIntervalFirstPoint->value));
+      lineData->append(QCPGraphData(currentIntervalFirstPoint->key, minValue));
+      lineData->append(QCPGraphData((it-1)->key, maxValue));
+      lineData->append(QCPGraphData((it-1)->key, (it-1)->value));
+    } else if (intervalDataCount >= 2) // last pixel had multiple data points, consolidate them to a cluster
     {
       if (lastIntervalEndKey < currentIntervalStartKey-keyEpsilon) // last point wasn't a cluster, so first point of this cluster must be at a real data point
         lineData->append(QCPGraphData(currentIntervalStartKey+keyEpsilon*0.2, currentIntervalFirstPoint->value));
@@ -21889,10 +21934,15 @@ void QCPGraph::getOptimizedScatterData(QVector<QCPGraphData> *scatterData, QCPGr
     {
       if (it->key < currentIntervalStartKey+keyEpsilon) // data point is still within same pixel, so skip it and expand value span of this pixel if necessary
       {
-        if (it->value < minValue && it->value > valueMinRange && it->value < valueMaxRange)
+        if (!(it->value >= minValue) && it->value > valueMinRange && it->value < valueMaxRange) // value is below minimum, or the interval started with NaN (then minValue is NaN, and no value compares greater or equal)
         {
           minValue = it->value;
           minValueIt = it;
+          if (maxValue != maxValue) // only true for NaN: the value span starts at this data point, the first one after the NaN data points
+          {
+            maxValue = it->value;
+            maxValueIt = it;
+          }
         } else if (it->value > maxValue && it->value > valueMinRange && it->value < valueMaxRange)
         {
           maxValue = it->value;
@@ -21905,7 +21955,8 @@ void QCPGraph::getOptimizedScatterData(QVector<QCPGraphData> *scatterData, QCPGr
         {
           // determine value pixel span and add as many points in interval to maintain certain vertical data density (this is specific to scatter plot):
           double valuePixelSpan = qAbs(valueAxis->coordToPixel(minValue)-valueAxis->coordToPixel(maxValue));
-          int dataModulo = qMax(1, qRound(intervalDataCount/(valuePixelSpan/4.0))); // approximately every 4 value pixels one data point on average
+          const double dataPerScatter = intervalDataCount/(valuePixelSpan/4.0); // approximately every 4 value pixels one data point on average
+          int dataModulo = dataPerScatter > 1 && dataPerScatter < (std::numeric_limits<int>::max)() ? qRound(dataPerScatter) : 1; // is infinite if all values are equal, and NaN if there are only NaN data points
           QCPGraphDataContainer::const_iterator intervalIt = currentIntervalStart;
           int c = 0;
           while (intervalIt != it)
@@ -21948,7 +21999,8 @@ void QCPGraph::getOptimizedScatterData(QVector<QCPGraphData> *scatterData, QCPGr
     {
       // determine value pixel span and add as many points in interval to maintain certain vertical data density (this is specific to scatter plot):
       double valuePixelSpan = qAbs(valueAxis->coordToPixel(minValue)-valueAxis->coordToPixel(maxValue));
-      int dataModulo = qMax(1, qRound(intervalDataCount/(valuePixelSpan/4.0))); // approximately every 4 value pixels one data point on average
+      const double dataPerScatter = intervalDataCount/(valuePixelSpan/4.0); // approximately every 4 value pixels one data point on average
+      int dataModulo = dataPerScatter > 1 && dataPerScatter < (std::numeric_limits<int>::max)() ? qRound(dataPerScatter) : 1; // is infinite if all values are equal, and NaN if there are only NaN data points
       QCPGraphDataContainer::const_iterator intervalIt = currentIntervalStart;
       int intervalItIndex = int(intervalIt-mDataContainer->constBegin());
       int c = 0;
@@ -22385,7 +22437,7 @@ const QPolygonF QCPGraph::getChannelFillPolygon(const QVector<QPointF> *thisData
 /*! \internal
   
   Finds the smallest index of \a data, whose points x value is just above \a x. Assumes x values in
-  \a data points are ordered ascending, as is ensured by \ref getLines/\ref getScatters if the key
+  \a data points are ordered ascending, as is ensured by \ref getLines / \ref getScatters if the key
   axis is horizontal.
 
   Used to calculate the channel fill polygon, see \ref getChannelFillPolygon.
@@ -22408,7 +22460,7 @@ int QCPGraph::findIndexAboveX(const QVector<QPointF> *data, double x) const
 /*! \internal
   
   Finds the highest index of \a data, whose points x value is just below \a x. Assumes x values in
-  \a data points are ordered ascending, as is ensured by \ref getLines/\ref getScatters if the key
+  \a data points are ordered ascending, as is ensured by \ref getLines / \ref getScatters if the key
   axis is horizontal.
   
   Used to calculate the channel fill polygon, see \ref getChannelFillPolygon.
@@ -22431,7 +22483,7 @@ int QCPGraph::findIndexBelowX(const QVector<QPointF> *data, double x) const
 /*! \internal
   
   Finds the smallest index of \a data, whose points y value is just above \a y. Assumes y values in
-  \a data points are ordered ascending, as is ensured by \ref getLines/\ref getScatters if the key
+  \a data points are ordered ascending, as is ensured by \ref getLines / \ref getScatters if the key
   axis is vertical.
   
   Used to calculate the channel fill polygon, see \ref getChannelFillPolygon.
@@ -22513,7 +22565,7 @@ double QCPGraph::pointDistance(const QPointF &pixelPoint, QCPGraphDataContainer:
 /*! \internal
   
   Finds the highest index of \a data, whose points y value is just below \a y. Assumes y values in
-  \a data points are ordered ascending, as is ensured by \ref getLines/\ref getScatters if the key
+  \a data points are ordered ascending, as is ensured by \ref getLines / \ref getScatters if the key
   axis is vertical.
 
   Used to calculate the channel fill polygon, see \ref getChannelFillPolygon.
@@ -22536,7 +22588,6 @@ int QCPGraph::findIndexBelowY(const QVector<QPointF> *data, double y) const
 
 
 /* including file 'src/plottables/plottable-curve.cpp' */
-/* modified 2022-11-06T12:45:56, size 63851            */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPCurveData
@@ -23034,10 +23085,11 @@ void QCPCurve::drawLegendIcon(QCPPainter *painter, const QRectF &rect) const
   {
     applyScattersAntialiasingHint(painter);
     // scale scatter pixmap if it's too large to fit in legend icon rect:
-    if (mScatterStyle.shape() == QCPScatterStyle::ssPixmap && (mScatterStyle.pixmap().size().width() > rect.width() || mScatterStyle.pixmap().size().height() > rect.height()))
+    const double pixmapRatio = QCP::pixmapRatio(mScatterStyle.pixmap());
+    if (mScatterStyle.shape() == QCPScatterStyle::ssPixmap && (mScatterStyle.pixmap().width() > rect.width()*pixmapRatio || mScatterStyle.pixmap().height() > rect.height()*pixmapRatio))
     {
       QCPScatterStyle scaledStyle(mScatterStyle);
-      scaledStyle.setPixmap(scaledStyle.pixmap().scaled(rect.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+      scaledStyle.setPixmap(scaledStyle.pixmap().scaled((rect.size()*pixmapRatio).toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
       scaledStyle.applyTo(painter, mPen);
       scaledStyle.drawShape(painter, QRectF(rect).center());
     } else
@@ -23994,7 +24046,6 @@ double QCPCurve::pointDistance(const QPointF &pixelPoint, QCPCurveDataContainer:
 
 
 /* including file 'src/plottables/plottable-bars.cpp' */
-/* modified 2022-11-06T12:45:56, size 43907           */
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -25170,7 +25221,6 @@ void QCPBars::connectBars(QCPBars *lower, QCPBars *upper)
 
 
 /* including file 'src/plottables/plottable-statisticalbox.cpp' */
-/* modified 2022-11-06T12:45:57, size 28951                     */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPStatisticalBoxData
@@ -25832,7 +25882,6 @@ QVector<QLineF> QCPStatisticalBox::getWhiskerBarLines(QCPStatisticalBoxDataConta
 
 
 /* including file 'src/plottables/plottable-colormap.cpp' */
-/* modified 2022-11-06T12:45:56, size 48189               */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPColorMapData
@@ -26246,7 +26295,7 @@ void QCPColorMapData::clearAlpha()
 void QCPColorMapData::fill(double z)
 {
   const int dataCount = mValueSize*mKeySize;
-  memset(mData, z, dataCount*sizeof(*mData));
+  std::fill(mData, mData+dataCount, z);
   mDataBounds = QCPRange(z, z);
   mDataModified = true;
 }
@@ -26700,7 +26749,7 @@ void QCPColorMap::updateLegendIcon(Qt::TransformationMode transformMode, const Q
   {
     bool mirrorX = (keyAxis()->orientation() == Qt::Horizontal ? keyAxis() : valueAxis())->rangeReversed();
     bool mirrorY = (valueAxis()->orientation() == Qt::Vertical ? valueAxis() : keyAxis())->rangeReversed();
-    mLegendIcon = QPixmap::fromImage(mMapImage.mirrored(mirrorX, mirrorY)).scaled(thumbSize, Qt::KeepAspectRatio, transformMode);
+    mLegendIcon = QPixmap::fromImage(QCP::mirroredImage(mMapImage, mirrorX, mirrorY)).scaled(thumbSize, Qt::KeepAspectRatio, transformMode);
   }
 }
 
@@ -26928,7 +26977,7 @@ void QCPColorMap::draw(QCPPainter *painter)
                                   coordsToPixels(mMapData->keyRange().upper, mMapData->valueRange().upper)).normalized();
     localPainter->setClipRect(tightClipRect, Qt::IntersectClip);
   }
-  localPainter->drawImage(imageRect, mMapImage.mirrored(mirrorX, mirrorY));
+  localPainter->drawImage(imageRect, QCP::mirroredImage(mMapImage, mirrorX, mirrorY));
   if (mTightBoundary)
     localPainter->setClipRegion(clipBackup);
   localPainter->setRenderHint(QPainter::SmoothPixmapTransform, smoothBackup);
@@ -26963,7 +27012,6 @@ void QCPColorMap::drawLegendIcon(QCPPainter *painter, const QRectF &rect) const
 
 
 /* including file 'src/plottables/plottable-financial.cpp' */
-/* modified 2022-11-06T12:45:57, size 42914                */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPFinancialData
@@ -27453,10 +27501,10 @@ QCPFinancialDataContainer QCPFinancial::timeSeriesToOhlc(const QVector<double> &
     return QCPFinancialDataContainer();
   
   QCPFinancialData currentBinData(0, value.first(), value.first(), value.first(), value.first());
-  int currentBinIndex = qFloor((time.first()-timeBinOffset)/timeBinSize+0.5);
+  double currentBinIndex = floor((time.first()-timeBinOffset)/timeBinSize+0.5); // may be beyond what an int can hold, e.g. for milliseconds since 1970 and small bins
   for (int i=0; i<count; ++i)
   {
-    int index = qFloor((time.at(i)-timeBinOffset)/timeBinSize+0.5);
+    double index = floor((time.at(i)-timeBinOffset)/timeBinSize+0.5);
     if (currentBinIndex == index) // data point still in current bin, extend high/low:
     {
       if (value.at(i) < currentBinData.low) currentBinData.low = value.at(i);
@@ -27925,7 +27973,6 @@ QRectF QCPFinancial::selectionHitBox(QCPFinancialDataContainer::const_iterator i
 
 
 /* including file 'src/plottables/plottable-errorbar.cpp' */
-/* modified 2022-11-06T12:45:56, size 37679               */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPErrorBarsData
@@ -28893,7 +28940,6 @@ bool QCPErrorBars::rectIntersectsLine(const QRectF &pixelRect, const QLineF &lin
 
 
 /* including file 'src/items/item-straightline.cpp' */
-/* modified 2022-11-06T12:45:56, size 7596          */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPItemStraightLine
@@ -29074,7 +29120,6 @@ QPen QCPItemStraightLine::mainPen() const
 
 
 /* including file 'src/items/item-line.cpp' */
-/* modified 2022-11-06T12:45:56, size 8525  */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPItemLine
@@ -29201,8 +29246,9 @@ void QCPItemLine::draw(QCPPainter *painter)
 */
 QLineF QCPItemLine::getRectClippedLine(const QCPVector2D &start, const QCPVector2D &end, const QRect &rect) const
 {
-  bool containsStart = rect.contains(qRound(start.x()), qRound(start.y()));
-  bool containsEnd = rect.contains(qRound(end.x()), qRound(end.y()));
+  const QRectF pixelRect(rect.left()-0.5, rect.top()-0.5, rect.width(), rect.height()); // contains all points which round to a pixel in rect (don't round start and end, they may be beyond what an int can hold)
+  bool containsStart = pixelRect.contains(start.toPointF());
+  bool containsEnd = pixelRect.contains(end.toPointF());
   if (containsStart && containsEnd)
     return {start.toPointF(), end.toPointF()};
   
@@ -29305,7 +29351,6 @@ QPen QCPItemLine::mainPen() const
 
 
 /* including file 'src/items/item-curve.cpp' */
-/* modified 2022-11-06T12:45:56, size 7273   */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPItemCurve
@@ -29445,10 +29490,8 @@ void QCPItemCurve::draw(QCPPainter *painter)
 
   // paint visible segment, if existent:
   const int clipEnlarge = qCeil(mainPen().widthF());
-  QRect clip = clipRect().adjusted(-clipEnlarge, -clipEnlarge, clipEnlarge, clipEnlarge);
-  QRect cubicRect = cubicPath.controlPointRect().toRect();
-  if (cubicRect.isEmpty()) // may happen when start and end exactly on same x or y position
-    cubicRect.adjust(0, 0, 1, 1);
+  QRectF clip = clipRect().adjusted(-clipEnlarge, -clipEnlarge, clipEnlarge, clipEnlarge);
+  QRectF cubicRect = cubicPath.controlPointRect().adjusted(-1, -1, 1, 1); // enlarged because it is empty (and never intersects) when start and end are exactly on same x or y position
   if (clip.intersects(cubicRect))
   {
     painter->setPen(mainPen());
@@ -29474,7 +29517,6 @@ QPen QCPItemCurve::mainPen() const
 
 
 /* including file 'src/items/item-rect.cpp' */
-/* modified 2022-11-06T12:45:56, size 6472  */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPItemRect
@@ -29631,7 +29673,6 @@ QBrush QCPItemRect::mainBrush() const
 
 
 /* including file 'src/items/item-text.cpp' */
-/* modified 2022-11-06T12:45:56, size 13335 */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPItemText
@@ -29649,6 +29690,12 @@ QBrush QCPItemRect::mainBrush() const
   setTextAlignment.
   
   The text may be rotated around the \a position point with \ref setRotation.
+  
+  When the item is selected, it is drawn with its own set of properties: \ref setSelectedFont, \ref
+  setSelectedColor, \ref setSelectedPen and \ref setSelectedBrush. They don't follow \ref setFont,
+  \ref setColor, \ref setPen and \ref setBrush. So if you change the font size or set a background
+  brush and the item is selectable, set the selected counterparts as well. Otherwise the selected
+  item appears with the default font and without background.
 */
 
 /*!
@@ -29750,6 +29797,8 @@ void QCPItemText::setSelectedBrush(const QBrush &brush)
 /*!
   Sets the font of the text.
   
+  The font that is used when the item is selected doesn't change with it, see \ref setSelectedFont.
+  
   \see setSelectedFont, setColor
 */
 void QCPItemText::setFont(const QFont &font)
@@ -29836,9 +29885,9 @@ double QCPItemText::selectTest(const QPointF &pos, bool onlySelectable, QVariant
   inputTransform.rotate(-mRotation);
   inputTransform.translate(-positionPixels.x(), -positionPixels.y());
   QPointF rotatedPos = inputTransform.map(pos);
-  QFontMetrics fontMetrics(mFont);
+  QFontMetrics fontMetrics(mainFont()); // the font the text is drawn with, i.e. the selected font if the item is selected
   QRect textRect = fontMetrics.boundingRect(0, 0, 0, 0, Qt::TextDontClip|mTextAlignment, mText);
-  QRect textBoxRect = textRect.adjusted(-mPadding.left(), -mPadding.top(), mPadding.right(), mPadding.bottom());
+  QRectF textBoxRect = textRect.adjusted(-mPadding.left(), -mPadding.top(), mPadding.right(), mPadding.bottom());
   QPointF textPos = getTextDrawPoint(positionPixels, textBoxRect, mPositionAlignment);
   textBoxRect.moveTopLeft(textPos.toPoint());
 
@@ -29861,7 +29910,7 @@ void QCPItemText::draw(QCPPainter *painter)
   textBoxRect.moveTopLeft(textPos.toPoint());
   int clipPad = qCeil(mainPen().widthF());
   QRect boundingRect = textBoxRect.adjusted(-clipPad, -clipPad, clipPad, clipPad);
-  if (transform.mapRect(boundingRect).intersects(painter->transform().mapRect(clipRect())))
+  if (transform.mapRect(QRectF(boundingRect)).intersects(painter->transform().mapRect(QRectF(clipRect()))))
   {
     painter->setTransform(transform);
     if ((mainBrush().style() != Qt::NoBrush && mainBrush().color().alpha() != 0) ||
@@ -29979,7 +30028,6 @@ QBrush QCPItemText::mainBrush() const
 
 
 /* including file 'src/items/item-ellipse.cpp' */
-/* modified 2022-11-06T12:45:56, size 7881     */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPItemEllipse
@@ -30168,7 +30216,6 @@ QBrush QCPItemEllipse::mainBrush() const
 
 
 /* including file 'src/items/item-pixmap.cpp' */
-/* modified 2022-11-06T12:45:56, size 10622   */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPItemPixmap
@@ -30353,7 +30400,7 @@ void QCPItemPixmap::updateScaledPixmap(QRect finalRect, bool flipHorz, bool flip
     {
       mScaledPixmap = mPixmap.scaled(finalRect.size()*devicePixelRatio, mAspectRatioMode, mTransformationMode);
       if (flipHorz || flipVert)
-        mScaledPixmap = QPixmap::fromImage(mScaledPixmap.toImage().mirrored(flipHorz, flipVert));
+        mScaledPixmap = QPixmap::fromImage(QCP::mirroredImage(mScaledPixmap.toImage(), flipHorz, flipVert));
 #ifdef QCP_DEVICEPIXELRATIO_SUPPORTED
       mScaledPixmap.setDevicePixelRatio(devicePixelRatio);
 #endif
@@ -30382,8 +30429,12 @@ QRect QCPItemPixmap::getFinalRect(bool *flippedHorz, bool *flippedVert) const
   QRect result;
   bool flipHorz = false;
   bool flipVert = false;
-  QPoint p1 = topLeft->pixelPosition().toPoint();
-  QPoint p2 = bottomRight->pixelPosition().toPoint();
+  // positions may be far beyond the visible range, limit them so that the size of the rect fits into an int:
+  const double limit = 1e8;
+  const QPointF topLeftPixel = topLeft->pixelPosition();
+  const QPointF bottomRightPixel = bottomRight->pixelPosition();
+  QPoint p1 = QPointF(qBound(-limit, double(topLeftPixel.x()), limit), qBound(-limit, double(topLeftPixel.y()), limit)).toPoint();
+  QPoint p2 = QPointF(qBound(-limit, double(bottomRightPixel.x()), limit), qBound(-limit, double(bottomRightPixel.y()), limit)).toPoint();
   if (p1 == p2)
     return {p1, QSize(0, 0)};
   if (mScaled)
@@ -30405,10 +30456,8 @@ QRect QCPItemPixmap::getFinalRect(bool *flippedHorz, bool *flippedVert) const
     QSize scaledSize = mPixmap.size();
 #ifdef QCP_DEVICEPIXELRATIO_SUPPORTED
     scaledSize /= mPixmap.devicePixelRatio();
-    scaledSize.scale(newSize*mPixmap.devicePixelRatio(), mAspectRatioMode);
-#else
-    scaledSize.scale(newSize, mAspectRatioMode);
 #endif
+    scaledSize.scale(newSize, mAspectRatioMode); // the rect is in the pixels of the plot, the device pixel ratio of the pixmap enters in updateScaledPixmap
     result = QRect(topLeft, scaledSize);
   } else
   {
@@ -30438,7 +30487,6 @@ QPen QCPItemPixmap::mainPen() const
 
 
 /* including file 'src/items/item-tracer.cpp' */
-/* modified 2022-11-06T12:45:56, size 14645   */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPItemTracer
@@ -30629,12 +30677,14 @@ double QCPItemTracer::selectTest(const QPointF &pos, bool onlySelectable, QVaria
   QPointF center(position->pixelPosition());
   double w = mSize/2.0;
   QRect clip = clipRect();
+  // the tracer may lie far outside the pixel range an int rect can hold (e.g. extreme axis ranges), so compare as floating point rects:
+  const bool visible = QRectF(clip).intersects(QRectF(center-QPointF(w, w), center+QPointF(w, w)));
   switch (mStyle)
   {
     case tsNone: return -1;
     case tsPlus:
     {
-      if (clipRect().intersects(QRectF(center-QPointF(w, w), center+QPointF(w, w)).toRect()))
+      if (visible)
         return qSqrt(qMin(QCPVector2D(pos).distanceSquaredToLine(center+QPointF(-w, 0), center+QPointF(w, 0)),
                           QCPVector2D(pos).distanceSquaredToLine(center+QPointF(0, -w), center+QPointF(0, w))));
       break;
@@ -30646,7 +30696,7 @@ double QCPItemTracer::selectTest(const QPointF &pos, bool onlySelectable, QVaria
     }
     case tsCircle:
     {
-      if (clip.intersects(QRectF(center-QPointF(w, w), center+QPointF(w, w)).toRect()))
+      if (visible)
       {
         // distance to border:
         double centerDist = QCPVector2D(center-pos).length();
@@ -30664,7 +30714,7 @@ double QCPItemTracer::selectTest(const QPointF &pos, bool onlySelectable, QVaria
     }
     case tsSquare:
     {
-      if (clip.intersects(QRectF(center-QPointF(w, w), center+QPointF(w, w)).toRect()))
+      if (visible)
       {
         QRectF rect = QRectF(center-QPointF(w, w), center+QPointF(w, w));
         bool filledRect = mBrush.style() != Qt::NoBrush && mBrush.color().alpha() != 0;
@@ -30688,12 +30738,14 @@ void QCPItemTracer::draw(QCPPainter *painter)
   QPointF center(position->pixelPosition());
   double w = mSize/2.0;
   QRect clip = clipRect();
+  // the tracer may lie far outside the pixel range an int rect can hold (e.g. extreme axis ranges), so compare as floating point rects:
+  const bool visible = QRectF(clip).intersects(QRectF(center-QPointF(w, w), center+QPointF(w, w)));
   switch (mStyle)
   {
     case tsNone: return;
     case tsPlus:
     {
-      if (clip.intersects(QRectF(center-QPointF(w, w), center+QPointF(w, w)).toRect()))
+      if (visible)
       {
         painter->drawLine(QLineF(center+QPointF(-w, 0), center+QPointF(w, 0)));
         painter->drawLine(QLineF(center+QPointF(0, -w), center+QPointF(0, w)));
@@ -30710,13 +30762,13 @@ void QCPItemTracer::draw(QCPPainter *painter)
     }
     case tsCircle:
     {
-      if (clip.intersects(QRectF(center-QPointF(w, w), center+QPointF(w, w)).toRect()))
+      if (visible)
         painter->drawEllipse(center, w, w);
       break;
     }
     case tsSquare:
     {
-      if (clip.intersects(QRectF(center-QPointF(w, w), center+QPointF(w, w)).toRect()))
+      if (visible)
         painter->drawRect(QRectF(center-QPointF(w, w), center+QPointF(w, w)));
       break;
     }
@@ -30808,7 +30860,6 @@ QBrush QCPItemTracer::mainBrush() const
 
 
 /* including file 'src/items/item-bracket.cpp' */
-/* modified 2022-11-06T12:45:56, size 10705    */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPItemBracket
@@ -30958,12 +31009,12 @@ void QCPItemBracket::draw(QCPPainter *painter)
   QCPVector2D lengthVec = widthVec.perpendicular().normalized()*mLength;
   QCPVector2D centerVec = (rightVec+leftVec)*0.5-lengthVec;
 
-  QPolygon boundingPoly;
-  boundingPoly << leftVec.toPoint() << rightVec.toPoint()
-               << (rightVec-lengthVec).toPoint() << (leftVec-lengthVec).toPoint();
+  QPolygonF boundingPoly;
+  boundingPoly << leftVec.toPointF() << rightVec.toPointF()
+               << (rightVec-lengthVec).toPointF() << (leftVec-lengthVec).toPointF();
   const int clipEnlarge = qCeil(mainPen().widthF());
-  QRect clip = clipRect().adjusted(-clipEnlarge, -clipEnlarge, clipEnlarge, clipEnlarge);
-  if (clip.intersects(boundingPoly.boundingRect()))
+  QRectF clip = clipRect().adjusted(-clipEnlarge, -clipEnlarge, clipEnlarge, clipEnlarge);
+  if (clip.intersects(boundingPoly.boundingRect().adjusted(-1, -1, 1, 1))) // enlarged because an empty QRectF never intersects
   {
     painter->setPen(mainPen());
     switch (mStyle)
@@ -31049,7 +31100,6 @@ QPen QCPItemBracket::mainPen() const
 
 
 /* including file 'src/polar/radialaxis.cpp' */
-/* modified 2022-11-06T12:45:57, size 49415  */
 
 
 
@@ -32080,13 +32130,18 @@ void QCPPolarAxisRadial::rescale(bool onlyVisiblePlottables)
 }
 
 /*!
-  Transforms \a value, in pixel coordinates of the QCustomPlot widget, to axis coordinates.
+  Transforms \a pixelPos, in pixel coordinates of the QCustomPlot widget, to axis coordinates.
+  
+  The returned \a angleCoord lies within the range of the angular axis.
 */
 void QCPPolarAxisRadial::pixelToCoord(QPointF pixelPos, double &angleCoord, double &radiusCoord) const
 {
   QCPVector2D posVector(pixelPos-mCenter);
   radiusCoord = radiusToCoord(posVector.length());
   angleCoord = mAngularAxis->angleRadToCoord(posVector.angle());
+  // the arctangent gives the angle within the turn from -pi to pi, which isn't necessarily the turn the angular axis shows:
+  const QCPRange angularRange = mAngularAxis->range();
+  angleCoord -= floor((angleCoord-angularRange.lower)/angularRange.size())*angularRange.size();
 }
 
 /*!
@@ -32510,7 +32565,6 @@ QCP::Interaction QCPPolarAxisRadial::selectionCategory() const
 
 
 /* including file 'src/polar/layoutelement-angularaxis.cpp' */
-/* modified 2022-11-06T12:45:57, size 57266                 */
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -32935,7 +32989,9 @@ void QCPPolarAxisAngular::rescale(bool onlyVisiblePlottables)
 }
 
 /*!
-  Transforms \a value, in pixel coordinates of the QCustomPlot widget, to axis coordinates.
+  Transforms \a pixelPos, in pixel coordinates of the QCustomPlot widget, to axis coordinates.
+  
+  The returned \a angleCoord lies within the range of this axis.
 */
 void QCPPolarAxisAngular::pixelToCoord(QPointF pixelPos, double &angleCoord, double &radiusCoord) const
 {
@@ -33902,12 +33958,7 @@ void QCPPolarAxisAngular::drawBackground(QCPPainter *painter, const QPointF &cen
     painter->setClipRegion(clipCircle);
     if (mBackgroundScaled)
     {
-      // check whether mScaledBackground needs to be updated:
-      QSize scaledSize(mBackgroundPixmap.size());
-      scaledSize.scale(mRect.size(), mBackgroundScaledMode);
-      if (mScaledBackgroundPixmap.size() != scaledSize)
-        mScaledBackgroundPixmap = mBackgroundPixmap.scaled(mRect.size(), mBackgroundScaledMode, Qt::SmoothTransformation);
-      painter->drawPixmap(mRect.topLeft()+QPoint(0, -1), mScaledBackgroundPixmap, QRect(0, 0, mRect.width(), mRect.height()) & mScaledBackgroundPixmap.rect());
+      QCP::drawScaledBackground(painter, mRect.topLeft()+QPoint(0, -1), mRect, mBackgroundPixmap, mScaledBackgroundPixmap, mBackgroundScaledMode, painter->modes().testFlag(QCPPainter::pmVectorized));
     } else
     {
       painter->drawPixmap(mRect.topLeft()+QPoint(0, -1), mBackgroundPixmap, QRect(0, 0, mRect.width(), mRect.height()));
@@ -34073,6 +34124,9 @@ void QCPPolarAxisAngular::mouseMoveEvent(QMouseEvent *event, const QPointF &star
       pixelToCoord(startPos, angleCoordStart, radiusCoordStart);
       pixelToCoord(event->pos(), angleCoord, radiusCoord);
       double diff = angleCoordStart - angleCoord;
+      // the pixel positions tell the angle only up to whole turns: take the turn closest to where the range is now, so the
+      // range doesn't jump when the cursor crosses the angle at which the axis range starts and ends
+      diff += qRound((mRange.lower-mDragAngularStart.lower-diff)/mRange.size())*mRange.size();
       setRange(mDragAngularStart.lower+diff, mDragAngularStart.upper+diff);
     }
     
@@ -34201,7 +34255,6 @@ bool QCPPolarAxisAngular::registerPolarGraph(QCPPolarGraph *graph)
 
 
 /* including file 'src/polar/polargrid.cpp' */
-/* modified 2022-11-06T12:45:57, size 7493  */
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -34389,7 +34442,6 @@ void QCPPolarGrid::drawAngularGrid(QCPPainter *painter, const QPointF &center, d
 
 
 /* including file 'src/polar/polargraph.cpp' */
-/* modified 2022-11-06T12:45:57, size 44035  */
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -35203,10 +35255,11 @@ void QCPPolarGraph::drawLegendIcon(QCPPainter *painter, const QRectF &rect) cons
   {
     applyScattersAntialiasingHint(painter);
     // scale scatter pixmap if it's too large to fit in legend icon rect:
-    if (mScatterStyle.shape() == QCPScatterStyle::ssPixmap && (mScatterStyle.pixmap().size().width() > rect.width() || mScatterStyle.pixmap().size().height() > rect.height()))
+    const double pixmapRatio = QCP::pixmapRatio(mScatterStyle.pixmap());
+    if (mScatterStyle.shape() == QCPScatterStyle::ssPixmap && (mScatterStyle.pixmap().width() > rect.width()*pixmapRatio || mScatterStyle.pixmap().height() > rect.height()*pixmapRatio))
     {
       QCPScatterStyle scaledStyle(mScatterStyle);
-      scaledStyle.setPixmap(scaledStyle.pixmap().scaled(rect.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+      scaledStyle.setPixmap(scaledStyle.pixmap().scaled((rect.size()*pixmapRatio).toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
       scaledStyle.applyTo(painter, mPen);
       scaledStyle.drawShape(painter, QRectF(rect).center());
     } else
@@ -35237,15 +35290,11 @@ double QCPPolarGraph::pointDistance(const QPointF &pixelPoint, QCPGraphDataConta
   
   // calculate minimum distances to graph data points and find closestData iterator:
   double minDistSqr = (std::numeric_limits<double>::max)();
-  // determine which key range comes into question, taking selection tolerance around pos into account:
-  double posKeyMin, posKeyMax, dummy;
-  pixelsToCoords(pixelPoint-QPointF(mParentPlot->selectionTolerance(), mParentPlot->selectionTolerance()), posKeyMin, dummy);
-  pixelsToCoords(pixelPoint+QPointF(mParentPlot->selectionTolerance(), mParentPlot->selectionTolerance()), posKeyMax, dummy);
-  if (posKeyMin > posKeyMax)
-    qSwap(posKeyMin, posKeyMax);
-  // iterate over found data points and then choose the one with the shortest distance to pos:
-  QCPGraphDataContainer::const_iterator begin = mDataContainer->findBegin(posKeyMin, true);
-  QCPGraphDataContainer::const_iterator end = mDataContainer->findEnd(posKeyMax, true);
+  // All data points that are drawn come into question. Other than in QCPGraph, the key range can't be narrowed down to the
+  // one around pixelPoint: keys that are whole turns apart are at the same angle, and close to the center every angle is near.
+  QCPGraphDataContainer::const_iterator begin, end;
+  getVisibleDataBounds(begin, end, QCPDataRange(0, dataCount()));
+  // iterate over them and choose the one with the shortest distance to pos:
   for (QCPGraphDataContainer::const_iterator it=begin; it!=end; ++it)
   {
     const double currentDistSqr = QCPVector2D(coordsToPixels(it->key, it->value)-pixelPoint).lengthSquared();

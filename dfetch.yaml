@@ -18,9 +18,10 @@ manifest:
 
   - name: qcustomplot
     dst: libraries/qcustomplot
-    branch: v2.1.1_Qt6.8_port
+    src: qcustomplot
+    branch: v2.1.2
     repo-path: jgeudens/qcustomplot-release
-    patch: libraries/patches/axis_deselect_modifier.patch
+    #patch: libraries/patches/axis_deselect_modifier.patch
 
   - name: googletest
     dst: tests/googletest

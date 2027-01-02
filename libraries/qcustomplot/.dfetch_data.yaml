@@ -1,10 +1,10 @@
 # This is a generated file by dfetch. Don't edit this, but edit the manifest.
 # For more info see https://dfetch.rtfd.io/en/latest/getting_started.html
 dfetch:
-  branch: v2.1.1_Qt6.8_port
-  hash: 88a5c11e83ea24c595680ad74b1ab453
-  last_fetch: 05/11/2025, 21:33:41
-  patch: libraries/patches/axis_deselect_modifier.patch
+  branch: v2.1.2
+  hash: 02b6d24f918b3f1bec08d5adb8db1d30
+  last_fetch: 02/01/2027, 17:56:32
+  patch: ''
   remote_url: https://github.com/jgeudens/qcustomplot-release
-  revision: 5df8b8002690d6754fa1e33a766a0f4ea16b08da
+  revision: ba0d1d97b4c3ab339d05c731b63888725ac24c1c
   tag: ''
