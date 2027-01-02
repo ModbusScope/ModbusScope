@@ -9,7 +9,7 @@ echo QT_INSTALL_DIR: %QT_INSTALL_DIR%
 echo CACHE_HIT: %CACHE_HIT%
 
 REM Set configuration
-set QT=6.8.3
+set QT=6.10.3
 set QT_MODULES=qtserialbus qtserialport
 set QT_HOST=windows
 set QT_TARGET=desktop
@@ -28,7 +28,7 @@ REM Install Qt
 aqt install-qt --outputdir "%QT_INSTALL_DIR%" %QT_HOST% %QT_TARGET% %QT% %QT_ARCH%  -m %QT_MODULES%
 
 REM Install Tools
-REM Qt 6.8.x uses mingw 13.1.0 (GCC 13.1.0) (https://wiki.qt.io/MinGW)
+REM Qt 6.10.x uses mingw 13.1.0 (GCC 13.1.0) (https://wiki.qt.io/MinGW)
 aqt install-tool --outputdir "%QT_INSTALL_DIR%" %QT_HOST% %QT_TARGET% tools_mingw1310
 aqt install-tool --outputdir "%QT_INSTALL_DIR%" %QT_HOST% %QT_TARGET% tools_cmake
 aqt install-tool --outputdir "%QT_INSTALL_DIR%" %QT_HOST% %QT_TARGET% tools_ninja

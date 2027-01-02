@@ -11,11 +11,11 @@ next to this file. In the AppImage, they are in `usr/share/doc/modbusscope/`.
 
 ## Qt
 
-- Version: 6.8.3
+- Version: 6.10.3
 - Copyright: The Qt Company Ltd. and other contributors
 - License: GNU Lesser General Public License v3.0, see `licenses/LGPL-3.0.txt` (supplements the
   GPL-3.0 text in `LICENSE`)
-- Source: <https://download.qt.io/archive/qt/6.8/6.8.3/>
+- Source: <https://download.qt.io/archive/qt/6.10/6.10.3/>
 - Qt is linked dynamically. You may replace the bundled Qt libraries with a modified version.
 
 ## QCustomPlot
