@@ -30,8 +30,10 @@
 #include "muParserTemplateMagic.h"
 
 //--- Standard includes ------------------------------------------------------------------------
+#include <algorithm>
 #include <cmath>
 #include <cwctype>
+#include <locale>
 #include <math.h>       /* floor */
 
 using namespace std;
@@ -108,9 +110,12 @@ namespace mu
     {
         value_type fVal(0);
 
-        stringstream_type stream(a_szExpr);
-        stream.seekg(0);        // todo:  check if this really is necessary
-        stream.imbue(ParserRegister::s_locale);
+        /* Accept both decimal separators. The muparser locale is shared by all parsers, so it can't be used for this */
+        string_type text(a_szExpr);
+        std::replace(text.begin(), text.end(), _T(','), _T('.'));
+
+        stringstream_type stream(text);
+        stream.imbue(std::locale::classic());
         stream >> fVal;
         stringstream_type::pos_type iEnd = stream.tellg(); // Position after reading
 

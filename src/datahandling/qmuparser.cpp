@@ -97,8 +97,7 @@ QMuParser::~QMuParser()
 
 /*!
  * Sets the expression to be evaluated. If the expression contains both '.' and ',' as decimal separators, it is
- * considered invalid. The method also sets the appropriate decimal separator for muparser based on the content of the
- * expression.
+ * considered invalid.
  *
  * \param expr The expression string to be set for evaluation.
  * \param displayExpression The expression as the user wrote it, used in error messages. It is only used when it has
@@ -111,31 +110,7 @@ void QMuParser::setExpression(QString expr, const QString& displayExpression)
     /* Fixed by design */
     _pExprParser->SetArgSep(static_cast<mu::char_type>(';'));
 
-    const bool bContainsDecimalPoint = expr.contains('.');
-    const bool bContainsComma = expr.contains(',');
-
-    if (bContainsDecimalPoint && bContainsComma)
-    {
-        _bInvalidExpression = true;
-    }
-    else
-    {
-        _bInvalidExpression = false;
-
-        if (bContainsDecimalPoint)
-        {
-            _pExprParser->SetDecSep('.');
-        }
-        else if (bContainsComma)
-        {
-            _pExprParser->SetDecSep(',');
-        }
-        else
-        {
-            /* Keep current locale settings */
-            /* Locale settings are static (shared across all instances) */
-        }
-    }
+    _bInvalidExpression = expr.contains('.') && expr.contains(',');
 
     try
     {

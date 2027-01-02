@@ -423,6 +423,26 @@ void TestQMuParser::evaluateDecimalSeparatorCombination()
     QCOMPARE(parser_1.value(), 1.5);
 }
 
+void TestQMuParser::evaluateDifferentDecimalSeparators()
+{
+    /* Expressions are only parsed at the first evaluation, so create all parsers before evaluating */
+    QMuParser pointFirst("1.5");
+    QMuParser commaLast("2,5");
+
+    QVERIFY(pointFirst.evaluate());
+    QCOMPARE(pointFirst.value(), 1.5);
+    QVERIFY(commaLast.evaluate());
+    QCOMPARE(commaLast.value(), 2.5);
+
+    QMuParser commaFirst("2,5");
+    QMuParser pointLast("1.5");
+
+    QVERIFY(commaFirst.evaluate());
+    QCOMPARE(commaFirst.value(), 2.5);
+    QVERIFY(pointLast.evaluate());
+    QCOMPARE(pointLast.value(), 1.5);
+}
+
 void TestQMuParser::expressionUpdate()
 {
     QMuParser parser("r(0) + 1");

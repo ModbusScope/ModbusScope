@@ -1,7 +1,7 @@
 
 #include <QObject>
 
-class TestQMuParser: public QObject
+class TestQMuParser : public QObject
 {
     Q_OBJECT
 
@@ -38,6 +38,7 @@ private slots:
     void errorMessageShowsCompleteDataPoint();
 
     void evaluateDecimalSeparatorCombination();
+    void evaluateDifferentDecimalSeparators();
     void evaluateNaNInf();
     void expressionUpdate();
 
@@ -47,6 +48,4 @@ private slots:
     void assignmentOperatorSyntaxError();
 
 private:
-
-
 };
