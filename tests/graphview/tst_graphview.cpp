@@ -252,6 +252,27 @@ QList<double> TestGraphView::seriesValues() const
     return values;
 }
 
+/*!
+ * Ctrl+click places a marker, so it must leave the selection alone. This depends on the local patch on
+ * QCustomPlot (libraries/patches/axis_deselect_modifier.patch).
+ */
+void TestGraphView::ctrlClickKeepsAxisSelection()
+{
+    /* A hidden widget gets no resize event, so set the viewport explicitly */
+    _pPlot->resize(400, 300);
+    _pPlot->setViewport(_pPlot->rect());
+    _pPlot->replot();
+    _pPlot->xAxis->setSelectedParts(QCPAxis::spAxis);
+
+    const QPoint clickPos = _pPlot->axisRect()->center();
+
+    QTest::mouseClick(_pPlot, Qt::LeftButton, Qt::ControlModifier, clickPos);
+    QVERIFY(_pPlot->xAxis->selectedParts().testFlag(QCPAxis::spAxis));
+
+    QTest::mouseClick(_pPlot, Qt::LeftButton, Qt::NoModifier, clickPos);
+    QVERIFY(!_pPlot->xAxis->selectedParts().testFlag(QCPAxis::spAxis));
+}
+
 QList<QCPCurve*> TestGraphView::markerCurves() const
 {
     QList<QCPCurve*> curveList;

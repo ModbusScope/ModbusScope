@@ -1,8 +1,8 @@
 diff --git a/qcustomplot.cpp b/qcustomplot.cpp
-index 9c0f6c5..2b5309c 100644
+index cb6a4cc..2cadf09 100644
 --- a/qcustomplot.cpp
 +++ b/qcustomplot.cpp
-@@ -15697,7 +15697,13 @@ void QCustomPlot::mouseReleaseEvent(QMouseEvent *event)
+@@ -15713,7 +15713,13 @@ void QCustomPlot::mouseReleaseEvent(QMouseEvent *event)
    {
      if (mSelectionRect && mSelectionRect->isActive()) // a simple click shouldn't successfully finish a selection rect, so cancel it here
        mSelectionRect->cancel();

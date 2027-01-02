@@ -35,6 +35,8 @@ private slots:
     void plotResultsUsesZeroWhenNoPreviousValue();
     void plotResultsEmitsHeldValue();
 
+    void ctrlClickKeepsAxisSelection();
+
 private:
     QList<QCPCurve*> markerCurves() const;
     QCPCurve* markerCurve(QCPScatterStyle::ScatterShape shape) const;
