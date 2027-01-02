@@ -42,8 +42,8 @@ jobs:
     runs-on: windows-2022
 
     env:
-      # Debug info makes linking with MinGW very slow
-      CMAKE_EXTRA_ARGS: -DCMAKE_CXX_FLAGS_DEBUG=-O0
+      # Debug info and unoptimized code make linking with MinGW very slow
+      CMAKE_EXTRA_ARGS: -DCMAKE_CXX_FLAGS_DEBUG=-O1
 
     steps:
       - uses: actions/checkout@v7.0.0
