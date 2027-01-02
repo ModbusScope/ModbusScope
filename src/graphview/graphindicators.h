@@ -18,15 +18,14 @@ public:
     void clear();
     void add(GraphIdx graphIdx, QCPGraph* pGraph);
     void setFrontGraph(GraphIdx graphIdx);
-    void updateIndicatorVisibility();
+    void updatePositions();
 
 private slots:
-    void setTracerPosition(const QCPRange &newRange);
+    void handleRangeChanged();
     void updateColor(GraphIdx graphIdx);
     void updateValueAxis(GraphIdx graphIdx);
 
 private:
-    void setTracerPosition();
     void configureValueAxis(GraphIdx graphIdx);
     void updateVisibility();
     bool determineVisibility(ActiveIdx activeIdx);

@@ -3,12 +3,14 @@
 #include "graphview/graphview.h"
 #include "graphview/scopeplot.h"
 #include "models/communicationstatsmodel.h"
+#include "models/graphdata.h"
 #include "models/graphdatamodel.h"
 #include "models/guimodel.h"
 #include "models/notemodel.h"
 #include "models/settingsmodel.h"
 #include "util/graphindex.h"
 
+#include <QDateTime>
 #include <QSignalSpy>
 #include <QTest>
 #include <QWidget>
@@ -230,6 +232,97 @@ void TestGraphView::plotResultsEmitsHeldValue()
     const QList<DataQuality::Quality> qualities = arguments.at(2).value<QList<DataQuality::Quality> >();
     QCOMPARE(qualities.size(), 1);
     QCOMPARE(qualities.first().state, DataQuality::State::Invalid);
+}
+
+/*!
+ * Reproduces a bug where the point on the axis was only updated when an axis range changed, so it did not
+ * follow new samples as long as the graph did not fill the time range.
+ */
+void TestGraphView::axisIndicatorFollowsLastValueOnSecondaryAxis()
+{
+    addSignalOnSecondaryAxis();
+    _pGraphView->updateGraphs();
+
+    /* All samples are in view and no axis range changes */
+    _pPlot->xAxis->setRange(0, 2.0 * static_cast<double>(QDateTime::currentMSecsSinceEpoch()));
+
+    const QCPItemTracer* pIndicator = axisIndicator();
+    QVERIFY(pIndicator != nullptr);
+    QVERIFY(!pIndicator->visible());
+
+    plotResult(ResultDouble(5.0, DataQuality::State::Good));
+    QVERIFY(pIndicator->visible());
+    QCOMPARE(pIndicator->position->value(), 5.0);
+
+    plotResult(ResultDouble(7.0, DataQuality::State::Good));
+    QVERIFY(pIndicator->visible());
+    QCOMPARE(pIndicator->position->value(), 7.0);
+}
+
+void TestGraphView::axisIndicatorShowsRightEdgeValueInHistory()
+{
+    addSignalOnSecondaryAxis();
+
+    const QSharedPointer<GraphDataSeries> pSeries = _pGraphDataModel->mutableDataSeries(GraphIdx(0));
+    pSeries->add(0.0, 10.0, quality(DataQuality::State::Good));
+    pSeries->add(100.0, 20.0, quality(DataQuality::State::Good));
+    pSeries->add(200.0, 30.0, quality(DataQuality::State::Good));
+    _pGraphView->updateGraphs();
+
+    _pPlot->xAxis->setRange(0, 100);
+
+    const QCPItemTracer* pIndicator = axisIndicator();
+    QVERIFY(pIndicator != nullptr);
+    QCOMPARE(pIndicator->position->value(), 20.0);
+
+    plotResult(ResultDouble(40.0, DataQuality::State::Good));
+    QCOMPARE(pIndicator->position->value(), 20.0);
+}
+
+void TestGraphView::axisIndicatorHiddenAfterClear()
+{
+    addSignalOnSecondaryAxis();
+    _pGraphView->updateGraphs();
+
+    plotResult(ResultDouble(5.0, DataQuality::State::Good));
+
+    const QCPItemTracer* pIndicator = axisIndicator();
+    QVERIFY(pIndicator != nullptr);
+    QVERIFY(pIndicator->visible());
+
+    _pGraphView->clearResults();
+    QVERIFY(!pIndicator->visible());
+}
+
+/*!
+ * Returns the point on the value axis of the first signal
+ */
+QCPItemTracer* TestGraphView::axisIndicator() const
+{
+    for (int idx = 0; idx < _pPlot->itemCount(); idx++)
+    {
+        QCPItemTracer* pTracer = qobject_cast<QCPItemTracer*>(_pPlot->item(idx));
+        if (pTracer != nullptr && pTracer->style() == QCPItemTracer::tsCircle)
+        {
+            return pTracer;
+        }
+    }
+
+    return nullptr;
+}
+
+/*!
+ * Adds a signal on the Y2 axis and keeps all axis ranges fixed when data is added
+ */
+void TestGraphView::addSignalOnSecondaryAxis()
+{
+    _pGuiModel->setxAxisScale(AxisMode::SCALE_MANUAL);
+    _pGuiModel->setyAxisScale(AxisMode::SCALE_MANUAL);
+    _pGuiModel->sety2AxisScale(AxisMode::SCALE_MANUAL);
+
+    GraphData graphData;
+    graphData.setValueAxis(GraphData::VALUE_AXIS_SECONDARY);
+    _pGraphDataModel->add(graphData);
 }
 
 void TestGraphView::plotResult(const ResultDouble& result)

@@ -8,11 +8,11 @@ GraphIndicators::GraphIndicators(GraphDataModel* pGraphDataModel, ScopePlot* pPl
     : QObject(parent), _pGraphDataModel(pGraphDataModel), _pPlot(pPlot)
 {
     connect(_pPlot->xAxis, QOverload<const QCPRange&>::of(&QCPAxis::rangeChanged), this,
-            QOverload<const QCPRange&>::of(&GraphIndicators::setTracerPosition));
+            &GraphIndicators::handleRangeChanged);
     connect(_pPlot->yAxis, QOverload<const QCPRange&>::of(&QCPAxis::rangeChanged), this,
-            QOverload<>::of(&GraphIndicators::setTracerPosition));
+            &GraphIndicators::handleRangeChanged);
     connect(_pPlot->yAxis2, QOverload<const QCPRange&>::of(&QCPAxis::rangeChanged), this,
-            QOverload<>::of(&GraphIndicators::setTracerPosition));
+            &GraphIndicators::handleRangeChanged);
 
     connect(_pGraphDataModel, &GraphDataModel::colorChanged, this, &GraphIndicators::updateColor);
     connect(_pGraphDataModel, &GraphDataModel::valueAxisChanged, this, &GraphIndicators::updateValueAxis);
@@ -77,12 +77,40 @@ void GraphIndicators::add(GraphIdx graphIdx, QCPGraph* pGraph)
     axisValueTracer->setLayer(QLatin1String("axes"));
     axisValueTracer->setClipToAxisRect(false);
 
-    setTracerPosition();
+    updatePositions();
 }
 
-void GraphIndicators::updateIndicatorVisibility()
+/*!
+ * \brief Recalculates the position and visibility of all axis tracers.
+ *
+ * Call this after the data, the visibility or the axis range of a signal has changed. The plot is not replotted.
+ */
+void GraphIndicators::updatePositions()
 {
-    setTracerPosition();
+    const QCPRange timeRange = _pPlot->xAxis->range();
+
+    for (qint32 idx = 0; idx < _valueTracers.size(); idx++)
+    {
+        QCPItemTracer* pValueTracer = _valueTracers.at(idx);
+        if (pValueTracer->graph()->data()->isEmpty())
+        {
+            continue;
+        }
+
+        const GraphIdx graphIdx = _pGraphDataModel->convertToGraphIndex(ActiveIdx(idx));
+        const bool bPrimaryAxis = _pGraphDataModel->valueAxis(graphIdx) == GraphData::VALUE_AXIS_PRIMARY;
+        const double key = bPrimaryAxis ? timeRange.lower : timeRange.upper;
+        const double axisRectCoord = bPrimaryAxis ? 0 : 1;
+
+        /* Use hidden tracer to get correct value */
+        pValueTracer->setGraphKey(key);
+        pValueTracer->updatePosition();
+
+        /* Set key to Y-axis intersection and value to interpolated value */
+        _axisValueTracers.at(idx)->position->setCoords(axisRectCoord, pValueTracer->position->value());
+    }
+
+    updateVisibility();
 }
 
 void GraphIndicators::updateVisibility()
@@ -126,29 +154,9 @@ void GraphIndicators::setFrontGraph(GraphIdx graphIdx)
     }
 }
 
-void GraphIndicators::setTracerPosition()
+void GraphIndicators::handleRangeChanged()
 {
-    setTracerPosition(_pPlot->xAxis->range());
-}
-
-void GraphIndicators::setTracerPosition(const QCPRange& newRange)
-{
-    for (qint32 idx = 0; idx < _valueTracers.size(); idx++)
-    {
-        const GraphIdx graphIdx = _pGraphDataModel->convertToGraphIndex(ActiveIdx(idx));
-        const double key =
-          _pGraphDataModel->valueAxis(graphIdx) == GraphData::VALUE_AXIS_PRIMARY ? newRange.lower : newRange.upper;
-        const double axisRectCoord = _pGraphDataModel->valueAxis(graphIdx) == GraphData::VALUE_AXIS_PRIMARY ? 0 : 1;
-
-        /* Use hidden tracer to get correct value */
-        _valueTracers.at(idx)->setGraphKey(key);
-        _valueTracers.at(idx)->updatePosition();
-
-        /* Set key to Y-axis intersection and value to interpolated value */
-        _axisValueTracers.at(idx)->position->setCoords(axisRectCoord, _valueTracers.at(idx)->position->value());
-    }
-
-    updateVisibility();
+    updatePositions();
 
     _pPlot->replot(QCustomPlot::rpRefreshHint);
 }
@@ -177,7 +185,9 @@ void GraphIndicators::updateValueAxis(GraphIdx graphIdx)
 {
     configureValueAxis(graphIdx);
 
-    setTracerPosition(_pPlot->xAxis->range());
+    updatePositions();
+
+    _pPlot->replot(QCustomPlot::rpRefreshHint);
 }
 
 /*!
