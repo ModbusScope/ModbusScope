@@ -1,5 +1,11 @@
 The latest *ModbusScope* installer or standalone version can always be downloaded from the [downloads page](https://modbusscope.com/downloads/).
 
+## Unreleased
+
+### Changed
+
+* Clicking a signal underneath a marker line or note selects that signal
+
 ## [v5.1.0](https://github.com/ModbusScope/ModbusScope/releases/tag/5.1.0) (28/12/2026)
 
 ### Added

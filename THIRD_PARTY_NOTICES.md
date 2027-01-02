@@ -20,10 +20,10 @@ next to this file. In the AppImage, they are in `usr/share/doc/modbusscope/`.
 
 ## QCustomPlot
 
-- Version: 2.1.1, ported to Qt 6.8 and modified with `libraries/patches/axis_deselect_modifier.patch`
-- Copyright: Copyright (C) 2011-2022 Emanuel Eichhammer
+- Version: 2.1.2, modified with `libraries/patches/axis_deselect_modifier.patch`
+- Copyright: Copyright (C) 2011-2026 Emanuel Eichhammer
 - License: GNU General Public License v3.0, see `licenses/qcustomplot.txt`
-- Source: <https://github.com/jgeudens/qcustomplot-release> (branch `v2.1.1_Qt6.8_port`), and the
+- Source: <https://github.com/jgeudens/qcustomplot-release> (branch `v2.1.2`), and the
   patched copy in the ModbusScope source tree under `libraries/qcustomplot`
 
 ## muparser
