@@ -1,5 +1,13 @@
 The latest *ModbusScope* installer or standalone version can always be downloaded from the [downloads page](https://modbusscope.com/downloads/).
 
+## Unreleased
+
+### Fixed
+
+* An expression with a modulo by zero no longer crashes the application
+* `0x` without hexadecimal digits is reported as a syntax error
+* Signals that use a different decimal separator (`.` or `,`) no longer break each other
+
 ## [v5.1.0](https://github.com/ModbusScope/ModbusScope/releases/tag/5.1.0) (28/12/2026)
 
 ### Added

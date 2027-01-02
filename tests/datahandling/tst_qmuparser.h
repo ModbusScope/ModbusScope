@@ -1,7 +1,7 @@
 
 #include <QObject>
 
-class TestQMuParser: public QObject
+class TestQMuParser : public QObject
 {
     Q_OBJECT
 
@@ -21,11 +21,15 @@ private slots:
     void evaluateInvalidExpr();
     void evaluateInvalidDecimal();
     void evaluateDivByZero();
+    void evaluateModuloByZero_data();
+    void evaluateModuloByZero();
 
     void evaluateEmpty();
     void evaluateFail();
     void evaluateMuParserException();
     void evaluateInvalidHexExpr();
+    void evaluateHexPrefixWithoutDigits_data();
+    void evaluateHexPrefixWithoutDigits();
     void evaluateInvalidBinExpr();
     void evaluateInvalidBinExpr_2();
     void errorMessageUsesDisplayExpression();
@@ -34,6 +38,7 @@ private slots:
     void errorMessageShowsCompleteDataPoint();
 
     void evaluateDecimalSeparatorCombination();
+    void evaluateDifferentDecimalSeparators();
     void evaluateNaNInf();
     void expressionUpdate();
 
@@ -43,6 +48,4 @@ private slots:
     void assignmentOperatorSyntaxError();
 
 private:
-
-
 };

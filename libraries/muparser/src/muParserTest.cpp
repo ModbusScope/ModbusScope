@@ -5,7 +5,7 @@
    |  Y Y  \  |  /  |_> > __ \|  | \/\___ \\  ___/|  | \/
    |__|_|  /____/|   __(____  /__|  /____  >\___  >__|
 		 \/      |__|       \/           \/     \/
-   Copyright (C) 2023 Ingo Berg
+   Copyright (C) 2004 - 2027 Ingo Berg
 
 	Redistribution and use in source and binary forms, with or without modification, are permitted
 	provided that the following conditions are met:
@@ -64,6 +64,10 @@ namespace mu
 			AddTest(&ParserTester::TestBulkMode);
 			AddTest(&ParserTester::TestOptimizer);
 			AddTest(&ParserTester::TestLocalization);
+			AddTest(&ParserTester::TestIssue165);
+		AddTest(&ParserTester::TestIssue168);
+			AddTest(&ParserTester::TestIssue180);
+			AddTest(&ParserTester::TestIssue181);
 
 			ParserTester::c_iCount = 0;
 		}
@@ -124,6 +128,266 @@ namespace mu
 				// failure is expected...
 			}
 
+			// Eval(int&) must not run the incomplete bytecode of an expression that
+			// failed to parse. Calling it again has to report the same error.
+			try
+			{
+				string_type sManyStr = _T("(\"\")");
+				for (int i = 0; i < 64; ++i)
+					sManyStr += _T(",(\"\")");
+
+				const string_type sExpr[] = { sManyStr, _T("0 ? 1"), _T("1+2+)") };
+				const EErrorCodes eCode[] = { ecSTR_RESULT, ecMISSING_ELSE_CLAUSE, ecUNEXPECTED_PARENS };
+
+				for (int i = 0; i < 3; ++i)
+				{
+					p.SetExpr(_T("a+b"));
+					p.Eval();
+					p.SetExpr(sExpr[i]);
+
+					for (int j = 0; j < 2; ++j)
+					{
+						try
+						{
+							int nNum = 0;
+							p.Eval(nNum);
+							iStat += 1;  // not supposed to reach this
+						}
+						catch (ParserError& e)
+						{
+							if (e.GetCode() != eCode[i])
+								iStat += 1;
+						}
+					}
+				}
+			}
+			catch (...)
+			{
+				iStat += 1;  // this is not supposed to happen
+			}
+
+			// SetByteCode must take the stack size and the number of results from the
+			// restored bytecode, not from the expression the parser evaluated before.
+			try
+			{
+				Parser p1;
+				p1.DefineVar(_T("a"), &afVal[0]);
+				p1.DefineVar(_T("b"), &afVal[1]);
+				p1.SetExpr(_T("a, b, a+b"));
+				p1.Eval();
+				ParserByteCode bcMulti(p1.GetByteCode());
+
+				p1.SetExpr(_T("a"));
+				p1.Eval();
+				ParserByteCode bcSingle(p1.GetByteCode());
+
+				// restore into a parser that has not evaluated anything yet
+				try
+				{
+					Parser p2;
+					p2.SetByteCode(bcMulti);
+
+					int nNum = 0;
+					value_type* v = p2.Eval(nNum);
+					if (nNum != 3 || v[0] != 1 || v[1] != 2 || v[2] != 3 || p2.Eval() != 3)
+						iStat += 1;
+				}
+				catch (...)
+				{
+					iStat += 1;
+				}
+
+				// restore after a failed parse left a large number of results behind
+				try
+				{
+					Parser p2;
+					p2.SetExpr(_T("1"));
+					p2.Eval();
+
+					string_type sManyStr = _T("(\"\")");
+					for (int i = 0; i < 64; ++i)
+						sManyStr += _T(",(\"\")");
+
+					try
+					{
+						p2.SetExpr(sManyStr);
+						p2.Eval();
+						iStat += 1;  // not supposed to reach this
+					}
+					catch (ParserError&)
+					{
+						// failure is expected...
+					}
+
+					p2.SetByteCode(bcSingle);
+
+					int nNum = 0;
+					value_type* v = p2.Eval(nNum);
+					if (nNum != 1 || v[0] != 1 || p2.Eval() != 1)
+						iStat += 1;
+				}
+				catch (...)
+				{
+					iStat += 1;
+				}
+			}
+			catch (...)
+			{
+				iStat += 1;  // this is not supposed to happen
+			}
+
+			// A variable factory returning a null pointer must fail with ecINVALID_VAR_PTR
+			// like DefineVar does. The pointer must neither reach the bytecode, where
+			// evaluating the expression would dereference it, nor the variable table.
+			try
+			{
+				Parser p1;
+				p1.SetVarFactory(NullVarFactory, nullptr);
+
+				const string_type sExpr[] = { _T("a"), _T("a+1"), _T("a=1"), _T("sin(a)"), _T("a ? 1 : 2") };
+				for (int i = 0; i < 5; ++i)
+				{
+					try
+					{
+						p1.SetExpr(sExpr[i]);
+						p1.Eval();
+						iStat += 1;  // not supposed to reach this
+					}
+					catch (ParserError& e)
+					{
+						if (e.GetCode() != ecINVALID_VAR_PTR)
+							iStat += 1;
+					}
+				}
+
+				if (p1.GetVar().size() != 0)
+					iStat += 1;  // the variable must not have been defined
+			}
+			catch (...)
+			{
+				iStat += 1;  // this is not supposed to happen
+			}
+
+			// A parse that failed must not leave its bytecode behind. GetByteCode() would
+			// hand out a program without a cmEND terminator or with an unresolved
+			// if-then-else jump and evaluating it reads past the end of the bytecode.
+			try
+			{
+				const string_type sExpr[] = { _T("0 ? a+b+a+b"), _T("a+b+)") };
+
+				for (int i = 0; i < 2; ++i)
+				{
+					Parser p1;
+					p1.DefineVar(_T("a"), &afVal[0]);
+					p1.DefineVar(_T("b"), &afVal[1]);
+					p1.SetExpr(_T("a+b"));
+					p1.Eval();
+
+					try
+					{
+						p1.SetExpr(sExpr[i]);
+						p1.Eval();
+						iStat += 1;  // not supposed to reach this
+					}
+					catch (ParserError&)
+					{
+						// failure is expected...
+					}
+
+					if (p1.GetByteCode().GetSize() != 0)
+						iStat += 1;
+
+					try
+					{
+						Parser p2;
+						p2.DefineVar(_T("a"), &afVal[0]);
+						p2.DefineVar(_T("b"), &afVal[1]);
+						p2.SetByteCode(p1.GetByteCode());
+						iStat += 1;  // not supposed to reach this
+					}
+					catch (ParserError&)
+					{
+						// failure is expected...
+					}
+				}
+			}
+			catch (...)
+			{
+				iStat += 1;  // this is not supposed to happen
+			}
+
+
+			// GetUsedVar() creates bytecode that may reference the token
+			// reader's dummy value for an undefined variable. That program
+			// must not be handed out by GetByteCode(), evaluating it in
+			// another parser would read or write through the dummy pointer.
+			try
+			{
+				Parser p1;
+				p1.DefineVar(_T("a"), &afVal[0]);
+				p1.SetExpr(_T("a"));
+				p1.Eval();
+
+				p1.SetExpr(_T("x=42"));
+				if (p1.GetUsedVar().size() != 1)
+					iStat += 1;
+
+				if (p1.GetByteCode().GetSize() != 0)
+					iStat += 1;
+
+				try
+				{
+					Parser p2;
+					p2.SetByteCode(p1.GetByteCode());
+					iStat += 1;  // not supposed to reach this
+				}
+				catch (ParserError&)
+				{
+					// failure is expected...
+				}
+
+				// The expression itself still reports the undefined variable.
+				try
+				{
+					p1.Eval();
+					iStat += 1;  // not supposed to reach this
+				}
+				catch (ParserError&)
+				{
+					// failure is expected...
+				}
+			}
+			catch (...)
+			{
+				iStat += 1;  // this is not supposed to happen
+			}
+
+			// Bytecode handed out after a bulk evaluation must carry the
+			// environment of that expression, not of an earlier one.
+			try
+			{
+				Parser p1;
+				p1.DefineVar(_T("a"), &afVal[0]);
+				p1.SetExpr(_T("a"));
+				p1.Eval();
+
+				p1.SetExpr(_T("a, a+1"));
+				value_type afBulk[2] = { 0, 0 };
+				p1.Eval(afBulk, 2);
+
+				Parser p2;
+				p2.SetByteCode(p1.GetByteCode());
+
+				int nNum = 0;
+				value_type* v = p2.Eval(nNum);
+				if (nNum != 2 || v[0] != 1 || v[1] != 2)
+					iStat += 1;
+			}
+			catch (...)
+			{
+				iStat += 1;  // this is not supposed to happen
+			}
+
 			if (iStat == 0)
 				mu::console() << _T("passed") << endl;
 			else
@@ -177,6 +441,99 @@ namespace mu
 			catch (...)
 			{
 				iStat += 1;  // this is not supposed to happen 
+			}
+
+			// Folding a multiplicand/offset pair with an infinite factor must not turn
+			// the result into nan. The optimized and the unoptimized evaluation have to
+			// agree for these.
+			try
+			{
+				value_type fVar = 1.5;
+				Parser pOpt, pRef;
+				pOpt.DefineVar(_T("a"), &fVar);
+				pRef.DefineVar(_T("a"), &fVar);
+				pRef.EnableOptimizer(false);
+
+				const char_type* szExpr[] = {
+					_T("2*a*(1e300*1e300)"),
+					_T("(1e300*1e300)*(2*a)"),
+					_T("(0-a)*(1e300*1e300)"),
+					_T("(0*a+2)*(1e300*1e300)")
+				};
+
+				for (std::size_t i = 0; i < sizeof(szExpr) / sizeof(szExpr[0]); ++i)
+				{
+					pOpt.SetExpr(szExpr[i]);
+					pRef.SetExpr(szExpr[i]);
+
+					const value_type fOpt = pOpt.Eval();
+					const value_type fRef = pRef.Eval();
+
+					if (fOpt != fRef)
+					{
+						mu::console() << _T("\n  fail: ") << szExpr[i]
+							<< _T(" (optimizer: ") << fOpt
+							<< _T(", no optimizer: ") << fRef << _T(")");
+						iStat += 1;
+					}
+				}
+			}
+			catch (...)
+			{
+				iStat += 1;  // this is not supposed to happen 
+			}
+
+			// Merging a variable term must not create a non-finite
+			// multiplicand or offset from finite ones, and must not lose
+			// the sign of a zero result. The optimized and the
+			// unoptimized evaluation have to agree for these, including
+			// the sign of a zero.
+			try
+			{
+				value_type fVar = 0;
+				Parser pOpt, pRef;
+				pOpt.DefineVar(_T("a"), &fVar);
+				pRef.DefineVar(_T("a"), &fVar);
+				pRef.EnableOptimizer(false);
+
+				const char_type* szExpr[] = {
+					_T("(1e308*a+1)*10"),
+					_T("10*(1e308*a+1)"),
+					_T("(1e308*a+1)/1e-307"),
+					_T("a*1e308+a*1e308"),
+					_T("1/(0*a)"),
+					_T("1/(2*a)"),
+					_T("atan2(0*a,-1)"),
+					_T("(2*a)+0"),
+					_T("(3*a)-(2*a)")
+				};
+				const value_type fVals[] = { -2, -0.0, 0.0, 2 };
+
+				for (std::size_t i = 0; i < sizeof(szExpr) / sizeof(szExpr[0]); ++i)
+				{
+					for (std::size_t j = 0; j < sizeof(fVals) / sizeof(fVals[0]); ++j)
+					{
+						fVar = fVals[j];
+						pOpt.SetExpr(szExpr[i]);
+						pRef.SetExpr(szExpr[i]);
+
+						const value_type fOpt = pOpt.Eval();
+						const value_type fRef = pRef.Eval();
+
+						if (fOpt != fRef || (fOpt == 0 && std::signbit(fOpt) != std::signbit(fRef)))
+						{
+							mu::console() << _T("\n  fail: ") << szExpr[i]
+								<< _T(" for a=") << fVar
+								<< _T(" (optimizer: ") << fOpt
+								<< _T(", no optimizer: ") << fRef << _T(")");
+							iStat += 1;
+						}
+					}
+				}
+			}
+			catch (...)
+			{
+				iStat += 1;  // this is not supposed to happen
 			}
 
 			if (iStat == 0)
@@ -235,11 +592,26 @@ namespace mu
 			iStat += EqnTest(_T("strfun5(\"99\",1,2,3,4)"), 109, true);
 			iStat += EqnTest(_T("strfun6(\"99\",1,2,3,4,5)"), 114, true);
 
+			// multiple strings in the same expression
+			iStat += EqnTest(_T("strlen(\"1\")+strlen(\"11\")"), 3, true);
+			iStat += EqnTest(_T("strlen(\"\\\"\\\"a\\\"\")+strlen(\"b\")"), 5, true);
+			iStat += EqnTest(_T("strlen(\"a\\b\")"), 3, true);
+			iStat += EqnTest(_T("strlen(\"a\tb\")"), 3, true);
+			iStat += EqnTest(_T("strlen(\"1\")+strlen(\"22\")++strlen(\"333\")"), 6, true);
+
 			// string constants
 			iStat += EqnTest(_T("atof(str1)+atof(str2)"), 3.33, true);
 
 			// user data
 			iStat += EqnTest(_T("strfunud3_10(\"99\",1,2)"), 112, true);
+
+			// string + variable number of numeric arguments (multstrfun_type)
+			iStat += EqnTest(_T("multstrfun(\"hello\",1,2,3)"), 6, true);
+			iStat += EqnTest(_T("multstrfun(\"hello\",1)"), 1, true);
+			iStat += EqnTest(_T("multstrfun(\"hello\",a,b)+1"), 4, true);
+			iStat += EqnTest(_T("multstrfun(\"hello\",sum(1,2),3)"), 6, true);
+			iStat += EqnTest(_T("sum(multstrfun(\"a\",1,2),multstrfun(\"b\",3))"), 6, true);
+			iStat += EqnTest(_T("multstrfun(\"a\",multstrfun(\"b\",1,2),3)"), 6, true);
 
 			if (iStat == 0)
 				mu::console() << _T("passed") << endl;
@@ -274,6 +646,51 @@ namespace mu
 			EQN_TEST_BULK("a+b", 3, 4, 5, 6, true)
 			EQN_TEST_BULK("c*(a+b)", 9, 12, 15, 18, true)
 #undef EQN_TEST_BULK
+
+			// An error at one index must reach the caller, also with OpenMP
+			ParserTester::c_iCount++;
+			try
+			{
+				value_type vVar[] = { 1, 0 }, vResults[2];
+				ParserInt p;
+				p.DefineVar(_T("a"), vVar);
+				p.SetExpr(_T("1/a"));
+				p.Eval(vResults, 2);
+				iStat += 1;
+			}
+			catch (const ParserError& e)
+			{
+				iStat += (e.GetCode() != ecDIV_BY_ZERO) ? 1 : 0;
+			}
+
+			// A bulk callback that takes no numeric argument is a complete function call,
+			// but the token reader only allowed an empty argument list behind a cmFUNC token.
+			try
+			{
+				value_type vResults[] = { 0, 0, 0, 0 };
+
+				Parser p;
+				p.DefineFun(_T("bulkidx"), BulkIdx);
+				p.SetExpr(_T("bulkidx()"));
+
+				if (p.Eval() != 0)
+					iStat += 1;
+
+				p.Eval(vResults, 4);
+				for (int i = 0; i < 4; ++i)
+				{
+					if (vResults[i] != (value_type)i)
+					{
+						iStat += 1;
+						break;
+					}
+				}
+			}
+			catch (Parser::exception_type& e)
+			{
+				mu::console() << _T("\n  fail: ") << e.GetExpr() << _T(" : ") << e.GetMsg();
+				iStat += 1;
+			}
 
 			if (iStat == 0)
 				mu::console() << _T("passed") << endl;
@@ -319,6 +736,8 @@ namespace mu
 			iStat += EqnTest(_T("12 & 0"), 0, true);
 			iStat += EqnTest(_T("12&255"), 12, true);
 			iStat += EqnTest(_T("12&0"), 0, true);
+			iStat += EqnTest(_T("a&&b"), 1, true);   // "a&b" would be 0
+			iStat += EqnTest(_T("a&&-b"), 1, true);
 			// test precedence of logic operators (should be like c++)
 			iStat += EqnTest(_T("0 && 0 || 1"), 1, true);
 			iStat += EqnTest(_T("0 && 1 || 0"), 0, true);
@@ -340,6 +759,12 @@ namespace mu
 			iStat += EqnTest(_T("2^2^3"), 256, true);
 			iStat += EqnTest(_T("1/2/3"), 1.0 / 6.0, true);
 
+			// constant division by zero must still give inf or nan with the optimizer on
+			iStat += EqnTest(_T("(1/0)>1"), 1, true);
+			iStat += EqnTest(_T("(-1/0)<-1"), 1, true);
+			iStat += EqnTest(_T("(0/0)==(0/0)"), 0, true);
+			iStat += EqnTest(_T("min(4/0,2)"), 2, true);
+
 			// reference: http://www.wolframalpha.com/input/?i=3%2B4*2%2F%281-5%29^2^3
 			iStat += EqnTest(_T("3+4*2/(1-5)^2^3"), 3.0001220703125, true);
 
@@ -352,10 +777,17 @@ namespace mu
 			iStat += EqnTestInt(_T("123 && 456"), 1, true);
 			iStat += EqnTestInt(_T("1 << 3"), 8, true);
 			iStat += EqnTestInt(_T("8 >> 3"), 1, true);
+			iStat += EqnTestInt(_T("#11"), 3, true);   // #176: binary literal starting with 1
+			iStat += EqnTestInt(_T("#101 + 1"), 6, true);
+			iStat += EqnTestInt(_T("#1111111111111111111111111111111"), 2147483647, true); // 31 bits, largest binary literal
 			iStat += EqnTestInt(_T("9 / 4"), 2, true);
 			iStat += EqnTestInt(_T("9 % 4"), 1, true);
 			iStat += EqnTestInt(_T("if(5%2,1,0)"), 1, true);
 			iStat += EqnTestInt(_T("if(4%2,1,0)"), 0, true);
+			iStat += EqnTestInt(_T("if(2,7,9)"), 7, true);
+			iStat += EqnTestInt(_T("if(-1,7,9)"), 7, true);
+			iStat += EqnTestInt(_T("2?7:9"), 7, true);
+			iStat += EqnTestInt(_T("-1?7:9"), 7, true);
 			iStat += EqnTestInt(_T("-10+1"), -9, true);
 			iStat += EqnTestInt(_T("1+2*3"), 7, true);
 			iStat += EqnTestInt(_T("const1 != const2"), 1, true);
@@ -397,6 +829,20 @@ namespace mu
 			iStat += EqnTestInt(_T("0xff*10"), 2550, true);
 			iStat += EqnTestInt(_T("10+0xff+1"), 266, true);
 			iStat += EqnTestInt(_T("1+0xff+10"), 266, true);
+			iStat += EqnTestInt(_T("0xff-1"), 254, true);
+
+			// "0x" without hex digits must not swallow a following sign or operand
+			iStat += ThrowTestInt(_T("5*0x+2"), ecUNASSIGNABLE_TOKEN);
+			iStat += ThrowTestInt(_T("0x-1"), ecUNASSIGNABLE_TOKEN);
+			iStat += ThrowTestInt(_T("0x+ff"), ecUNASSIGNABLE_TOKEN);
+			iStat += ThrowTestInt(_T("10-0x-2"), ecUNASSIGNABLE_TOKEN);
+			iStat += ThrowTestInt(_T("0x ff"), ecUNASSIGNABLE_TOKEN);
+
+			// Hex literals must stay inside the signed integer range, like
+			// decimal literals: 0x7fffffff is the largest accepted value.
+			iStat += EqnTestInt(_T("0x7fffffff"), 2147483647, true);
+			iStat += ThrowTestInt(_T("0x80000000"), ecUNASSIGNABLE_TOKEN);
+			iStat += ThrowTestInt(_T("0xffffffff"), ecUNASSIGNABLE_TOKEN);
 
 			// incorrect: '^' is yor here, not power
 			//    iStat += EqnTestInt("-(1+2)^2", -9, true);
@@ -415,6 +861,54 @@ namespace mu
 			iStat += EqnTestInt(_T("c * b == 6 * a"), 1, true);
 			iStat += EqnTestInt(_T("2^2^3"), 256, true);
 
+			iStat += ThrowTestInt(_T("8 >> 100"), ecDOMAIN_ERROR);
+			iStat += ThrowTestInt(_T("8 << -1"), ecDOMAIN_ERROR);
+
+			// The result of ^ and of sum must stay inside the integer range, just like
+			// the result of every other operator of this parser.
+			iStat += EqnTestInt(_T("2^30"), 1073741824, true);
+			iStat += ThrowTestInt(_T("2^31"), ecDOMAIN_ERROR);
+			iStat += ThrowTestInt(_T("2^100"), ecDOMAIN_ERROR);
+			iStat += ThrowTestInt(_T("2^-1"), ecDOMAIN_ERROR);
+			iStat += ThrowTestInt(_T("0^-1"), ecDOMAIN_ERROR);
+			iStat += EqnTestInt(_T("sum(2000000000,-2000000000,7)"), 7, true);
+			iStat += ThrowTestInt(_T("sum(2000000000,2000000000)"), ecDOMAIN_ERROR);
+
+			// The same range rule applies to <<: it must not wrap into the
+			// sign bit or drop bits that leave the integer range.
+			iStat += EqnTestInt(_T("1 << 30"), 1073741824, true);
+			iStat += EqnTestInt(_T("(-1073741824) << 1"), -2147483647 - 1, true);
+			iStat += EqnTestInt(_T("0 << 31"), 0, true);
+			iStat += ThrowTestInt(_T("1 << 31"), ecDOMAIN_ERROR);
+			iStat += ThrowTestInt(_T("2 << 30"), ecDOMAIN_ERROR);
+			iStat += ThrowTestInt(_T("65536 << 16"), ecDOMAIN_ERROR);
+			iStat += ThrowTestInt(_T("2147483647 << 1"), ecDOMAIN_ERROR);
+
+			// A user defined operator name longer than the rest of the expression must not be
+			// compared against memory behind the end of the expression string. The length is
+			// varied so that the string buffer has no spare capacity for some of the iterations.
+			ParserTester::c_iCount++;
+			try
+			{
+				value_type fVal = 1;
+				for (int i = 0; i < 100; ++i)
+				{
+					Parser p;
+					p.DefineVar(_T("a"), &fVal);
+					p.DefineOprt(_T("longoprt"), add, 0);
+					p.SetExpr(string_type(i, ' ') + _T("a"));
+					if (p.Eval() != 1)
+					{
+						mu::console() << _T("\n  fail: user defined operator near the end of the expression");
+						iStat++;
+					}
+				}
+			}
+			catch (...)
+			{
+				mu::console() << _T("\n  fail: unexpected exception");
+				iStat++;
+			}
 
 			if (iStat == 0)
 				mu::console() << _T("passed") << endl;
@@ -548,11 +1042,26 @@ namespace mu
 			int iStat = 0;
 			mu::console() << _T("testing syntax engine...");
 
-			iStat += ThrowTest(_T("1,"), ecUNEXPECTED_EOF);  // incomplete hex definition
-			iStat += ThrowTest(_T("a,"), ecUNEXPECTED_EOF);  // incomplete hex definition
-			iStat += ThrowTest(_T("sin(8),"), ecUNEXPECTED_EOF);  // incomplete hex definition
-			iStat += ThrowTest(_T("(sin(8)),"), ecUNEXPECTED_EOF);  // incomplete hex definition
-			iStat += ThrowTest(_T("a{m},"), ecUNEXPECTED_EOF);  // incomplete hex definition
+			iStat += ThrowTest(_T("1,"), ecUNEXPECTED_EOF);               // incomplete hex definition
+			iStat += ThrowTest(_T("a,"), ecUNEXPECTED_EOF);               // incomplete hex definition
+			iStat += ThrowTest(_T("sin(8),"), ecUNEXPECTED_EOF);          // incomplete hex definition
+			iStat += ThrowTest(_T("1++sin(2)"), ecUNARY_PLUS_IN_FRONT_OF_FUNCTION);          // issue 164: double sign in front of a function should be forbidden
+			iStat += ThrowTest(_T("1-+sin(2)"), ecUNARY_PLUS_IN_FRONT_OF_FUNCTION);          // issue 164: double sign in front of a function should be forbidden
+			iStat += ThrowTest(_T("1++strlen(\"333\")"), ecUNARY_PLUS_IN_FRONT_OF_FUNCTION); // issue 164: double sign in front of a function should be forbidden
+			iStat += ThrowTest(_T("1+++sin(2)"), ecUNEXPECTED_OPERATOR);  // too many signs
+			iStat += ThrowTest(_T("1+-+sin(2)"), ecUNEXPECTED_OPERATOR);  // too many signs
+			iStat += ThrowTest(_T("(sin(8)),"), ecUNEXPECTED_EOF);        // incomplete hex definition
+			iStat += ThrowTest(_T("a{m},"), ecUNEXPECTED_EOF);            // incomplete hex definition
+
+			// #196: an exponent without digits is not a number; the operator behind it must not be swallowed
+			iStat += ThrowTest(_T("2e"), ecUNASSIGNABLE_TOKEN);
+			iStat += ThrowTest(_T("2E+"), ecUNASSIGNABLE_TOKEN);
+			iStat += ThrowTest(_T("2e*3"), ecUNASSIGNABLE_TOKEN);          // must not evaluate to 6
+			iStat += ThrowTest(_T("1+2e-"), ecUNASSIGNABLE_TOKEN);         // must not evaluate to 3
+			iStat += EqnTest(_T("2e3"), 2000, true);
+			iStat += EqnTest(_T("2e+3"), 2000, true);
+			iStat += EqnTest(_T("2e-3"), 0.002, true);
+			iStat += EqnTest(_T("1.25e+2-2.5e-1+3.75"), 128.5, true);
 
 			iStat += EqnTest(_T("(1+ 2*a)"), 3, true);   // Spaces within formula
 			iStat += EqnTest(_T("sqrt((4))"), 2, true);  // Multiple brackets
@@ -565,7 +1074,7 @@ namespace mu
 			iStat += EqnTest(_T("2++4"), 0, false);      // unexpected operator
 			iStat += EqnTest(_T("2+-4"), 0, false);      // unexpected operator
 			iStat += EqnTest(_T("(2+)"), 0, false);      // unexpected closing bracket
-			iStat += EqnTest(_T("--2"), 0, false);       // double sign
+			iStat += EqnTest(_T("--2"), 0, false);       // double sign in front of a value
 			iStat += EqnTest(_T("ksdfj"), 0, false);     // unknown token
 			iStat += EqnTest(_T("()"), 0, false);        // empty bracket without a function
 			iStat += EqnTest(_T("5+()"), 0, false);      // empty bracket without a function
@@ -689,6 +1198,38 @@ namespace mu
 			}
 			catch (...)
 			{
+				iStat += 1;
+			}
+
+			// A postfix operator may follow a variable that is not defined yet, just
+			// like it may follow a defined variable.
+			try
+			{
+				mu::Parser p;
+				p.DefinePostfixOprt(_T("{m}"), Milli);
+				p.SetExpr(_T("undef1{m}+undef2"));
+				if (p.GetUsedVar().size() != 2)
+					throw false;
+			}
+			catch (...)
+			{
+				mu::console() << _T("\n  fail: GetUsedVar() with a postfix operator after an undefined variable");
+				iStat += 1;
+			}
+
+			try
+			{
+				value_type fVal = 2000;
+				mu::Parser p;
+				p.DefinePostfixOprt(_T("{m}"), Milli);
+				p.SetVarFactory([](const char_type*, void* pUserData) { return static_cast<value_type*>(pUserData); }, &fVal);
+				p.SetExpr(_T("x{m}"));
+				if (p.Eval() != 2)
+					throw false;
+			}
+			catch (...)
+			{
+				mu::console() << _T("\n  fail: postfix operator after a variable created by the variable factory");
 				iStat += 1;
 			}
 
@@ -832,6 +1373,7 @@ namespace mu
 			iStat += EqnTest(_T("-(-1)*2"), 2, true);
 			iStat += EqnTest(_T("-(-2)*sqrt(4)"), 4, true);
 			iStat += EqnTest(_T("-_pi"), -MathImpl<double>::CONST_PI, true);
+			iStat += EqnTest(_T("(_pi-3.141592653589793)*1e12"), 0, true); // _pi has full double precision
 			iStat += EqnTest(_T("-a"), -1, true);
 			iStat += EqnTest(_T("-(a)"), -1, true);
 			iStat += EqnTest(_T("-(-a)"), 1, true);
@@ -948,6 +1490,21 @@ namespace mu
 			mu::console() << _T("testing expression samples...");
 
 			value_type b = 2;
+
+			// rint must not round up because of the rounding error of v+0.5
+			iStat += EqnTest(_T("rint(2.5)"), 3, true);
+			iStat += EqnTest(_T("rint(-2.5)"), -2, true);
+			iStat += EqnTest(_T("rint(0.49999999999999994)"), 0, true);
+			iStat += EqnTest(_T("rint(4503599627370497)-4503599627370496"), 1, true);
+
+			// asinh/acosh must not overflow or cancel out for large arguments
+			iStat += EqnTest(_T("asinh(-100000000)"), -19.113827924512311, true);
+			iStat += EqnTest(_T("asinh(1e200)"), 461.21016577936911, true);
+			iStat += EqnTest(_T("acosh(1e200)"), 461.21016577936911, true);
+
+			// atanh must not lose small arguments to the rounding error of 1+v
+			iStat += EqnTest(_T("atanh(1e-20)"), 1e-20, true);
+			iStat += EqnTest(_T("atanh(0.5)"), 0.54930614433405485, true);
 
 			iStat += EqnTest(_T("f0()"), 42, true);
 			iStat += EqnTest(_T("b^2"), 4, true);
@@ -1201,6 +1758,7 @@ namespace mu
 			iStat += ThrowTest(_T("\"abcd\"+100"), ecSTR_RESULT);
 			iStat += ThrowTest(_T("\"a\"+\"b\""), ecSTR_RESULT);
 			iStat += ThrowTest(_T("strfun1(\"100\",3)"), ecTOO_MANY_PARAMS);
+			iStat += ThrowTest(_T("strlen(\"abc\\\")"), ecUNTERMINATED_STRING);
 			iStat += ThrowTest(_T("strfun2(\"100\",3,5)"), ecTOO_MANY_PARAMS);
 			iStat += ThrowTest(_T("strfun3(\"100\",3,5,6)"), ecTOO_MANY_PARAMS);
 			iStat += ThrowTest(_T("strfun2(\"100\")"), ecTOO_FEW_PARAMS);
@@ -1208,12 +1766,27 @@ namespace mu
 			iStat += ThrowTest(_T("strfun2(1,1)"), ecSTRING_EXPECTED);
 			iStat += ThrowTest(_T("strfun2(a,1)"), ecSTRING_EXPECTED);
 			iStat += ThrowTest(_T("strfun2(1,1,1)"), ecTOO_MANY_PARAMS);
+			iStat += ThrowTest(_T("multstrfun(\"hello\")"), ecTOO_FEW_PARAMS);
+			iStat += ThrowTest(_T("multstrfun(1,2)"), ecSTRING_EXPECTED);
+			iStat += ThrowTest(_T("multstrfun(1,\"hello\")"), ecSTRING_EXPECTED);
+			iStat += ThrowTest(_T("multstrfun(\"a\",\"b\")"), ecVAL_EXPECTED);
 			iStat += ThrowTest(_T("strfun2(a,1,1)"), ecTOO_MANY_PARAMS);
 			iStat += ThrowTest(_T("strfun3(1,2,3)"), ecSTRING_EXPECTED);
 			iStat += ThrowTest(_T("strfun3(1, \"100\",3)"), ecSTRING_EXPECTED);
 			iStat += ThrowTest(_T("strfun3(\"1\", \"100\",3)"), ecVAL_EXPECTED);
 			iStat += ThrowTest(_T("strfun3(\"1\", 3, \"100\")"), ecVAL_EXPECTED);
 			iStat += ThrowTest(_T("strfun3(\"1\", \"100\", \"100\", \"100\")"), ecTOO_MANY_PARAMS);
+
+			// non printable characters; the whitespace among them separates tokens like a
+			// space does, every other control character is rejected, inside a string
+			// literal as well
+			iStat += ThrowTest(_T("1+\x01") _T("2"), ecINVALID_CHARACTERS_FOUND);
+			iStat += ThrowTest(_T("1+\x08") _T("2"), ecINVALID_CHARACTERS_FOUND);
+			iStat += ThrowTest(_T("1+\x0e") _T("2"), ecINVALID_CHARACTERS_FOUND);
+			iStat += ThrowTest(_T("1+\x1f") _T("2"), ecINVALID_CHARACTERS_FOUND);
+			iStat += ThrowTest(_T("1+\t\n\v\f\r") _T("2"), 999, false);
+			iStat += ThrowTest(_T("strlen(\"a\x01") _T("b\")"), ecINVALID_CHARACTERS_FOUND);
+			iStat += ThrowTest(_T("strlen(\"a\x1f") _T("b\")"), ecINVALID_CHARACTERS_FOUND);
 
 			// assignment operator
 			iStat += ThrowTest(_T("3=4"), ecUNEXPECTED_OPERATOR);
@@ -1325,8 +1898,47 @@ namespace mu
 				p.DefineFun(_T("strfun4"), StrFun4);
 				p.DefineFun(_T("strfun5"), StrFun5);
 				p.DefineFun(_T("strfun6"), StrFun6);
+				p.DefineFun(_T("strlen"), StrLen);
+				p.DefineFun(_T("multstrfun"), MultStrFun);
 				p.SetExpr(a_str);
 				//				p.EnableDebugDump(1, 0);
+				p.Eval();
+			}
+			catch (ParserError& e)
+			{
+				// output the formula in case of an failed test
+				if (a_expectedToFail == false || (a_expectedToFail == true && a_iErrc != e.GetCode()))
+				{
+					mu::console() << _T("\n  ")
+						<< _T("Expression: ") << a_str
+						<< _T("  Code:") << e.GetCode() << _T("(") << e.GetMsg() << _T(")")
+						<< _T("  Expected:") << a_iErrc;
+				}
+
+				return (a_iErrc == e.GetCode()) ? 0 : 1;
+			}
+
+			// if a_expectedToFail == false no exception is expected
+			bool bRet((a_expectedToFail == false) ? 0 : 1);
+			if (bRet == 1)
+			{
+				mu::console() << _T("\n  ")
+					<< _T("Expression: ") << a_str
+					<< _T("  did evaluate; Expected error:") << a_iErrc;
+			}
+
+			return bRet;
+		}
+
+		//---------------------------------------------------------------------------
+		int ParserTester::ThrowTestInt(const string_type& a_str, int a_iErrc, bool a_expectedToFail)
+		{
+			ParserTester::c_iCount++;
+
+			try
+			{
+				ParserInt p;
+				p.SetExpr(a_str);
 				p.Eval();
 			}
 			catch (ParserError& e)
@@ -1360,7 +1972,8 @@ namespace mu
 
 			\return 1 in case of a failure, 0 otherwise.
 		*/
-		int ParserTester::EqnTestWithVarChange(const string_type& a_str,
+		int ParserTester::EqnTestWithVarChange(
+			const string_type& a_str,
 			double a_fVar1,
 			double a_fRes1,
 			double a_fVar2,
@@ -1528,12 +2141,14 @@ namespace mu
 				p1->DefineFun(_T("sum"), Sum);
 				p1->DefineFun(_T("valueof"), ValueOf);
 				p1->DefineFun(_T("atof"), StrToFloat);
+				p1->DefineFun(_T("strlen"), StrLen);
 				p1->DefineFun(_T("strfun1"), StrFun1);
 				p1->DefineFun(_T("strfun2"), StrFun2);
 				p1->DefineFun(_T("strfun3"), StrFun3);
 				p1->DefineFun(_T("strfun4"), StrFun4);
 				p1->DefineFun(_T("strfun5"), StrFun5);
 				p1->DefineFun(_T("strfun6"), StrFun6);
+				p1->DefineFun(_T("multstrfun"), MultStrFun);
 				p1->DefineFun(_T("lastArg"), LastArg);
 				p1->DefineFun(_T("firstArg"), FirstArg);
 				p1->DefineFun(_T("order"), FirstArg);
@@ -1657,6 +2272,231 @@ namespace mu
 				mu::console() << _T("\n  fail: ") << a_str.c_str() << _T(" (unexpected exception)");
 				return 1;  // exceptions other than ParserException are not allowed
 			}
+
+			return iRet;
+		}
+
+		//---------------------------------------------------------------------------
+		/** \brief Evaluate a tet expression.
+
+			\return 1 in case of a failure, 0 otherwise.
+		*/
+		int ParserTester::TestIssue165()
+		{
+			ParserTester::c_iCount++;
+			int iRet(0);
+
+			mu::console() << _T("testing github issue 165...");
+
+			try
+			{
+				Parser  p;
+				p.DefineFun(_T("strlen"), StrLen);
+				p.SetExpr(_T("strlen(\"1\")+strlen(\"22\")+strlen(\"333\")"));
+				p.Eval();
+
+				std::size_t sz = p.m_vStringBuf.size();
+
+				if (sz!=3)
+				{
+					mu::console() << _T("\n  fail: internal string buffer size is ") << sz << _T(" (3 expected).");
+				}
+				else
+					mu::console() << _T("passed") << endl;
+			}
+			catch (...)
+			{
+				mu::console() << _T("\n  fail: unexpected exception");
+				return 1;  // exceptions other than ParserException are not allowed
+			}
+
+			return iRet;
+		}
+
+		//---------------------------------------------------------------------------
+		// Regression test: ClearConst() must also clear m_vStringVarBuf.
+		//
+		// Currently ClearConst() clears m_StrVarDef but not m_vStringVarBuf, so
+		// the value buffer silently accumulates stale entries across calls.  After
+		// one round of DefineStrConst + ClearConst + DefineStrConst the buffer
+		// should have 2 entries (not 4).  This test will FAIL until the bug is fixed.
+		int ParserTester::TestIssue168()
+		{
+			ParserTester::c_iCount++;
+			int iRet(0);
+
+			mu::console() << _T("testing github issue 168...");
+
+			try
+			{
+				Parser p;
+				p.DefineFun(_T("strlen"), StrLen);
+
+				p.DefineStrConst(_T("s1"), _T("hello"));
+				p.DefineStrConst(_T("s2"), _T("world"));
+				p.SetExpr(_T("strlen(s1)+strlen(s2)"));
+				p.Eval();
+
+				p.ClearConst();
+
+				p.DefineStrConst(_T("s1"), _T("hi"));
+				p.DefineStrConst(_T("s2"), _T("!"));
+				p.SetExpr(_T("strlen(s1)+strlen(s2)"));
+				p.Eval();
+
+				// After ClearConst + re-registration the buffer should hold exactly
+				// 2 entries.  If ClearConst does not clear it, the buffer has 4.
+				std::size_t sz = p.m_vStringVarBuf.size();
+				if (sz != 2)
+				{
+					mu::console() << _T("\n  fail: m_vStringVarBuf.size() == ") << sz
+					              << _T(" (expected 2 — ClearConst does not clear the buffer)");
+					iRet++;
+				}
+
+				if (iRet == 0)
+					mu::console() << _T("passed") << endl;
+				else
+					mu::console() << _T("\n  failed with ") << iRet << _T(" errors") << endl;
+			}
+			catch (...)
+			{
+				mu::console() << _T("\n  fail: unexpected exception");
+				return 1;
+			}
+
+			return iRet;
+		}
+
+		//---------------------------------------------------------------------------
+		// Regression test: Parser::Diff must restore the differentiation variable
+		// even if the evaluation throws.
+		static value_type ThrowingCallback(value_type)
+		{
+			throw ParserError(_T("ThrowingCallback"));
+		}
+
+		int ParserTester::TestIssue180()
+		{
+			ParserTester::c_iCount++;
+			int iRet(0);
+
+			mu::console() << _T("testing github issue 180...");
+
+			try
+			{
+				value_type x = 5;
+
+				Parser p;
+				p.DefineVar(_T("x"), &x);
+				p.DefineFun(_T("thrower"), ThrowingCallback);
+				p.SetExpr(_T("thrower(x)"));
+
+				bool bThrown = false;
+				try
+				{
+					p.Diff(&x, 1);
+				}
+				catch (ParserError&)
+				{
+					bThrown = true;
+				}
+
+				if (!bThrown)
+				{
+					mu::console() << _T("\n  fail: Diff did not propagate the exception");
+					iRet++;
+				}
+
+				if (x != 5)
+				{
+					mu::console() << _T("\n  fail: x == ") << x << _T(" after failed Diff (expected 5)");
+					iRet++;
+				}
+
+				// Successful differentiation must restore the variable as well
+				p.SetExpr(_T("x*x"));
+				value_type fRes = p.Diff(&x, 3);
+				if (x != 5 || std::fabs(fRes - 6) > 1e-6)
+				{
+					mu::console() << _T("\n  fail: Diff(x*x, 3) == ") << fRes << _T(", x == ") << x << _T(" (expected 6 and 5)");
+					iRet++;
+				}
+
+				if (iRet == 0)
+					mu::console() << _T("passed") << endl;
+				else
+					mu::console() << _T("\n  failed with ") << iRet << _T(" errors") << endl;
+			}
+			catch (...)
+			{
+				mu::console() << _T("\n  fail: unexpected exception");
+				return 1;
+			}
+
+			return iRet;
+		}
+
+		//---------------------------------------------------------------------------
+		/** \brief Test for #181: ecUNARY_PLUS_IN_FRONT_OF_FUNCTION must report the
+			function name as token and the position where the function name starts.
+		*/
+		int ParserTester::TestIssue181()
+		{
+			ParserTester::c_iCount++;
+			int iRet(0);
+
+			mu::console() << _T("testing github issue 181...");
+
+			struct
+			{
+				const char_type* expr;
+				const char_type* token;
+				int pos;
+			} const tests[] =
+			{
+				{ _T("+sin(1)"),      _T("sin"), 1 },
+				{ _T("3++sin(1)"),    _T("sin"), 3 },
+				{ _T("1-+cos(x)"),    _T("cos"), 3 },
+				{ _T("1 + + cos(x)"), _T("cos"), 6 },
+			};
+
+			value_type x = 1;
+			Parser p;
+			p.DefineVar(_T("x"), &x);
+
+			for (const auto& t : tests)
+			{
+				try
+				{
+					p.SetExpr(t.expr);
+					p.Eval();
+
+					mu::console() << _T("\n  fail: \"") << t.expr << _T("\" did not throw");
+					iRet++;
+				}
+				catch (ParserError& e)
+				{
+					if (e.GetCode() != ecUNARY_PLUS_IN_FRONT_OF_FUNCTION || e.GetToken() != t.token || e.GetPos() != t.pos)
+					{
+						mu::console() << _T("\n  fail: \"") << t.expr << _T("\": code=") << e.GetCode()
+							<< _T(" token=\"") << e.GetToken() << _T("\" pos=") << e.GetPos()
+							<< _T(" (expected code=") << (int)ecUNARY_PLUS_IN_FRONT_OF_FUNCTION
+							<< _T(" token=\"") << t.token << _T("\" pos=") << t.pos << _T(")");
+						iRet++;
+					}
+				}
+				catch (...)
+				{
+					mu::console() << _T("\n  fail: \"") << t.expr << _T("\": unexpected exception type");
+					iRet++;
+				}
+			}
+
+			if (iRet == 0)
+				mu::console() << _T("passed") << endl;
+			else
+				mu::console() << _T("\n  failed with ") << iRet << _T(" errors") << endl;
 
 			return iRet;
 		}

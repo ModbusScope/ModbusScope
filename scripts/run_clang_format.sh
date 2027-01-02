@@ -17,6 +17,7 @@ CHANGED_FILES=$(
         git ls-files --others --exclude-standard
     } \
     | grep -E '\.(cpp|h)$' \
+    | grep -v '^libraries/' \
     | sort -u \
     || true
 )

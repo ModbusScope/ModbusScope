@@ -5,7 +5,7 @@
    |  Y Y  \  |  /  |_> > __ \|  | \/\___ \\  ___/|  | \/
    |__|_|  /____/|   __(____  /__|  /____  >\___  >__|
 		 \/      |__|       \/           \/     \/
-   Copyright (C) 2004 - 2022 Ingo Berg
+   Copyright (C) 2026 Ingo Berg
 
 	Redistribution and use in source and binary forms, with or without modification, are permitted
 	provided that the following conditions are met:
@@ -43,14 +43,73 @@ namespace mu
 {
 	value_type ParserInt::Abs(value_type v) { return (value_type)Round(fabs((double)v)); }
 	value_type ParserInt::Sign(value_type v) { return (Round(v) < 0) ? -1 : (Round(v) > 0) ? 1 : 0; }
-	value_type ParserInt::Ite(value_type v1, value_type v2,	value_type v3) { return (Round(v1) == 1) ? Round(v2) : Round(v3); }
-	value_type ParserInt::Add(value_type v1, value_type v2) { return Round(v1) + Round(v2); }
-	value_type ParserInt::Sub(value_type v1, value_type v2) { return Round(v1) - Round(v2); }
-	value_type ParserInt::Mul(value_type v1, value_type v2) { return Round(v1) * Round(v2); }
-	value_type ParserInt::Div(value_type v1, value_type v2) { return Round(v1) / Round(v2); }
-	value_type ParserInt::Mod(value_type v1, value_type v2) { return Round(v1) % Round(v2); }
-	value_type ParserInt::Shr(value_type v1, value_type v2) { return Round(v1) >> Round(v2); }
-	value_type ParserInt::Shl(value_type v1, value_type v2) { return Round(v1) << Round(v2); }
+	value_type ParserInt::Ite(value_type v1, value_type v2,	value_type v3) { return (Round(v1) != 0) ? Round(v2) : Round(v3); }
+	value_type ParserInt::Add(value_type v1, value_type v2)
+	{
+		const long long r = static_cast<long long>(Round(v1)) + Round(v2);
+		if (r > INT_MAX || r < INT_MIN)
+			throw ParserError(ecDOMAIN_ERROR);
+		return static_cast<value_type>(r);
+	}
+	value_type ParserInt::Sub(value_type v1, value_type v2)
+	{
+		const long long r = static_cast<long long>(Round(v1)) - Round(v2);
+		if (r > INT_MAX || r < INT_MIN)
+			throw ParserError(ecDOMAIN_ERROR);
+		return static_cast<value_type>(r);
+	}
+	value_type ParserInt::Mul(value_type v1, value_type v2)
+	{
+		const long long r = static_cast<long long>(Round(v1)) * Round(v2);
+		if (r > INT_MAX || r < INT_MIN)
+			throw ParserError(ecDOMAIN_ERROR);
+		return static_cast<value_type>(r);
+	}
+	
+	value_type ParserInt::Div(value_type v1, value_type v2) 
+	{
+		int divisor = Round(v2);
+		if (divisor == 0)
+			throw ParserError(ecDIV_BY_ZERO);
+
+		int dividend = Round(v1);
+		if (dividend == INT_MIN && divisor == -1)
+			throw ParserError(ecDOMAIN_ERROR);
+
+		return dividend / divisor;
+	}
+
+	value_type ParserInt::Mod(value_type v1, value_type v2) 
+	{
+		int divisor = Round(v2);
+		if (divisor == 0)
+			throw ParserError(ecDIV_BY_ZERO);
+
+		int dividend = Round(v1);
+		if (dividend == INT_MIN && divisor == -1)
+			throw ParserError(ecDOMAIN_ERROR);
+
+		return dividend % divisor;
+	}
+	
+	value_type ParserInt::Shr(value_type v1, value_type v2) 
+	{
+		int shift = Round(v2);
+		if (shift < 0 || shift >= (int)(sizeof(int) * 8))
+			throw ParserError(ecDOMAIN_ERROR);
+
+		return (int)((unsigned)Round(v1) >> shift);
+	}
+
+	value_type ParserInt::Shl(value_type v1, value_type v2) 
+	{
+		int shift = Round(v2);
+		if (shift < 0 || shift >= (int)(sizeof(int) * 8))
+			throw ParserError(ecDOMAIN_ERROR);
+
+		return Round((value_type)(Round(v1) * (1LL << shift)));
+	}
+
 	value_type ParserInt::BitAnd(value_type v1, value_type v2) { return Round(v1) & Round(v2); }
 	value_type ParserInt::BitOr(value_type v1, value_type v2) { return Round(v1) | Round(v2); }
 	value_type ParserInt::And(value_type v1, value_type v2) { return Round(v1) && Round(v2); }
@@ -65,13 +124,25 @@ namespace mu
 
 	value_type ParserInt::Pow(value_type v1, value_type v2)
 	{
-		return std::pow((double)Round(v1), (double)Round(v2));
+		// std::pow works in double: a negative exponent gives a fraction and a large
+		// exponent a value that no longer fits an int. Neither is a result this parser
+		// can represent, so both are reported like any other out of range result.
+		const double r = std::pow((double)Round(v1), (double)Round(v2));
+
+		if (!(r >= static_cast<double>(INT_MIN) && r <= static_cast<double>(INT_MAX)) ||
+			r != std::floor(r))
+			throw ParserError(ecDOMAIN_ERROR);
+
+		return static_cast<value_type>(r);
 	}
 
 
 	value_type ParserInt::UnaryMinus(value_type v)
 	{
-		return -Round(v);
+		const int r = Round(v);
+		if (r == INT_MIN)
+			throw ParserError(ecDOMAIN_ERROR);
+		return -r;
 	}
 
 
@@ -80,11 +151,14 @@ namespace mu
 		if (!a_iArgc)
 			throw ParserError(_T("too few arguments for function sum."));
 
-		value_type fRes = 0;
+		long long r = 0;
 		for (int i = 0; i < a_iArgc; ++i)
-			fRes += a_afArg[i];
+			r += Round(a_afArg[i]);
 
-		return fRes;
+		if (r > INT_MAX || r < INT_MIN)
+			throw ParserError(ecDOMAIN_ERROR);
+
+		return static_cast<value_type>(r);
 	}
 
 
@@ -120,6 +194,9 @@ namespace mu
 		std::size_t pos = buf.find_first_not_of(_T("0123456789"));
 
 		if (pos == std::string::npos)
+			pos = buf.length();
+
+		if (pos == 0)
 			return 0;
 
 		stringstream_type stream(buf.substr(0, pos));
@@ -156,18 +233,28 @@ namespace mu
 		if (a_szExpr[1] == 0 || (a_szExpr[0] != '0' || a_szExpr[1] != 'x'))
 			return 0;
 
-		unsigned iVal(0);
+		// Limit the lexeme to the hex digits. Reading the open ended tail of the
+		// expression would let the stream skip whitespace and accept a sign, which
+		// swallows an operator following a "0x" without digits.
+		string_type buf(a_szExpr + 2);
+		std::size_t pos = buf.find_first_not_of(_T("0123456789abcdefABCDEF"));
+
+		if (pos == std::string::npos)
+			pos = buf.length();
+
+		if (pos == 0)
+			return 0;
+
+		int iVal(0);
 
 		// New code based on streams for UNICODE compliance:
-		stringstream_type::pos_type nPos(0);
-		stringstream_type ss(a_szExpr + 2);
+		stringstream_type ss(buf.substr(0, pos));
 		ss >> std::hex >> iVal;
-		nPos = ss.tellg();
 
-		if (nPos == (stringstream_type::pos_type)0)
-			return 1;
+		if (ss.fail())
+			return 0;
 
-		*a_iPos += (int)(2 + nPos);
+		*a_iPos += (int)(2 + pos);
 		*a_fVal = (value_type)iVal;
 		return 1;
 	}
@@ -183,7 +270,7 @@ namespace mu
 			i(0);
 
 		for (i = 0; (a_szExpr[i + 1] == '0' || a_szExpr[i + 1] == '1') && i < iBits; ++i)
-			iVal |= (int)(a_szExpr[i + 1] == '1') << ((iBits - 1) - i);
+			iVal |= (unsigned)(a_szExpr[i + 1] == '1') << ((iBits - 1) - i);
 
 		if (i == 0)
 			return 0;

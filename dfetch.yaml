@@ -8,13 +8,15 @@ manifest:
   projects:
   - name: muparser
     dst: libraries/muparser
-    revision: 8285496c9951d1c7c71e175f9e2c9cfe9ca9c969
+    tag: v2.4.0
     repo-path: beltoforion/muparser
     ignore:
     - .github
     - .vscode
+    - AGENTS.md
+    - CLAUDE.md
     - samples
-    - appveyor.yml
+    - test
 
   - name: qcustomplot
     dst: libraries/qcustomplot

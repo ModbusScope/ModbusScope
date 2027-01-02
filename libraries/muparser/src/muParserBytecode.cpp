@@ -5,7 +5,7 @@
    |  Y Y  \  |  /  |_> > __ \|  | \/\___ \\  ___/|  | \/
    |__|_|  /____/|   __(____  /__|  /____  >\___  >__|
 		 \/      |__|       \/           \/     \/
-   Copyright (C) 2004 - 2022 Ingo Berg
+   Copyright (C) 2026 Ingo Berg
 
 	Redistribution and use in source and binary forms, with or without modification, are permitted
 	provided that the following conditions are met:
@@ -29,6 +29,7 @@
 #include "muParserBytecode.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <stack>
 #include <vector>
@@ -53,6 +54,7 @@ namespace mu
  		, m_stringBuffer()
 		, m_expr()
 		, m_iMaxStackSize(0)
+		, m_iNumResults(0)
 		, m_vRPN()
 		, m_bEnableOptimizer(true)
 	{
@@ -99,6 +101,7 @@ namespace mu
 		m_iStackPos = a_ByteCode.m_iStackPos;
 		m_vRPN = a_ByteCode.m_vRPN;
 		m_iMaxStackSize = a_ByteCode.m_iMaxStackSize;
+		m_iNumResults = a_ByteCode.m_iNumResults;
 		m_bEnableOptimizer = a_ByteCode.m_bEnableOptimizer;
 		
 		m_stringBuffer = a_ByteCode.m_stringBuffer;
@@ -152,7 +155,7 @@ namespace mu
 	}
 
 
-	void ParserByteCode::ConstantFolding(ECmdCode a_Oprt)
+	bool ParserByteCode::ConstantFolding(ECmdCode a_Oprt)
 	{
 		std::size_t sz = m_vRPN.size();
 		value_type& x = m_vRPN[sz - 2].Val.data2;
@@ -160,8 +163,8 @@ namespace mu
 
 		switch (a_Oprt)
 		{
-		case cmLAND: x = (int)x && (int)y; m_vRPN.pop_back(); break;
-		case cmLOR:  x = (int)x || (int)y; m_vRPN.pop_back(); break;
+		case cmLAND: x = (x != 0) && (y != 0); m_vRPN.pop_back(); break;
+		case cmLOR:  x = (x != 0) || (y != 0); m_vRPN.pop_back(); break;
 		case cmLT:   x = x < y;  m_vRPN.pop_back();  break;
 		case cmGT:   x = x > y;  m_vRPN.pop_back();  break;
 		case cmLE:   x = x <= y; m_vRPN.pop_back();  break;
@@ -172,6 +175,9 @@ namespace mu
 		case cmSUB:  x = x - y;  m_vRPN.pop_back();  break;
 		case cmMUL:  x = x * y;  m_vRPN.pop_back();  break;
 		case cmDIV:
+			// Leave a division by zero to the evaluation, so it gives inf or nan.
+			if (y == 0)
+				return false;
 			x = x / y;
 			m_vRPN.pop_back();
 			break;
@@ -183,6 +189,8 @@ namespace mu
 		default:
 			break;
 		} // switch opcode
+
+		return true;
 	}
 
 
@@ -210,11 +218,12 @@ namespace mu
 			// two constant values.
 			if (sz >= 2 && m_vRPN[sz - 2].Cmd == cmVAL && m_vRPN[sz - 1].Cmd == cmVAL)
 			{
-				ConstantFolding(a_Oprt);
-				bOptimized = true;
+				bOptimized = ConstantFolding(a_Oprt);
 			}
 			else
 			{
+				const SToken lhs = m_vRPN[sz - 2], rhs = m_vRPN[sz - 1];
+
 				switch (a_Oprt)
 				{
 				case  cmPOW:
@@ -263,7 +272,7 @@ namespace mu
 							(m_vRPN[sz - 2].Val.ptr == m_vRPN[sz - 1].Val.ptr));
 
 						m_vRPN[sz - 2].Cmd = cmVARMUL;
-						m_vRPN[sz - 2].Val.ptr = (value_type*)((long long)(m_vRPN[sz - 2].Val.ptr) | (long long)(m_vRPN[sz - 1].Val.ptr));    // variable
+						m_vRPN[sz - 2].Val.ptr = m_vRPN[sz - 2].Val.ptr ? m_vRPN[sz - 2].Val.ptr : m_vRPN[sz - 1].Val.ptr;    // variable
 						m_vRPN[sz - 2].Val.data2 += ((a_Oprt == cmSUB) ? -1 : 1) * m_vRPN[sz - 1].Val.data2;  // offset
 						m_vRPN[sz - 2].Val.data += ((a_Oprt == cmSUB) ? -1 : 1) * m_vRPN[sz - 1].Val.data;   // multiplicand
 						m_vRPN.pop_back();
@@ -276,9 +285,9 @@ namespace mu
 						(m_vRPN[sz - 1].Cmd == cmVAL && m_vRPN[sz - 2].Cmd == cmVAR))
 					{
 						m_vRPN[sz - 2].Cmd = cmVARMUL;
-						m_vRPN[sz - 2].Val.ptr = (value_type*)((long long)(m_vRPN[sz - 2].Val.ptr) | (long long)(m_vRPN[sz - 1].Val.ptr));
+						m_vRPN[sz - 2].Val.ptr = m_vRPN[sz - 2].Val.ptr ? m_vRPN[sz - 2].Val.ptr : m_vRPN[sz - 1].Val.ptr;
 						m_vRPN[sz - 2].Val.data = m_vRPN[sz - 2].Val.data2 + m_vRPN[sz - 1].Val.data2;
-						m_vRPN[sz - 2].Val.data2 = 0;
+						m_vRPN[sz - 2].Val.data2 = (value_type)-0.0;   // unlike +0 this keeps the sign of a zero product
 						m_vRPN.pop_back();
 						bOptimized = true;
 					}
@@ -288,7 +297,7 @@ namespace mu
 					{
 						// Optimization: 2*(3*b+1) or (3*b+1)*2 -> 6*b+2
 						m_vRPN[sz - 2].Cmd = cmVARMUL;
-						m_vRPN[sz - 2].Val.ptr = (value_type*)((long long)(m_vRPN[sz - 2].Val.ptr) | (long long)(m_vRPN[sz - 1].Val.ptr));
+						m_vRPN[sz - 2].Val.ptr = m_vRPN[sz - 2].Val.ptr ? m_vRPN[sz - 2].Val.ptr : m_vRPN[sz - 1].Val.ptr;
 						if (m_vRPN[sz - 1].Cmd == cmVAL)
 						{
 							m_vRPN[sz - 2].Val.data *= m_vRPN[sz - 1].Val.data2;
@@ -328,6 +337,16 @@ namespace mu
 				default:
 					break;
 				} // switch a_Oprt
+
+				// Leave terms with a non-finite multiplicand or offset to the evaluation:
+				// "(1e308*a+1)*10" would become "inf*a+10", which is nan for a=0.
+				const SToken& res = m_vRPN.back();
+				if (bOptimized && res.Cmd == cmVARMUL && !(std::isfinite(res.Val.data) && std::isfinite(res.Val.data2)))
+				{
+					m_vRPN[sz - 2] = lhs;
+					m_vRPN.push_back(rhs);
+					bOptimized = false;
+				}
 			}
 		}
 
@@ -384,7 +403,7 @@ namespace mu
 		// only optimize functions with fixed number of more than a single arguments
 		if (isFunctionOptimizable && m_bEnableOptimizer && a_iArgc > 0)
 		{
-			// <ibg 2020-06-10/> Unary Plus is a no-op
+			// <ibg 2020-06-10/> Unary Plus is a no-op, optimize it away
 			if (a_pFun == generic_callable_type{(erased_fun_type)&MathImpl<value_type>::UnaryPlus, nullptr})
 				return;
 
@@ -485,6 +504,28 @@ namespace mu
 	}
 
 
+	/** \brief Add a string+vararg function entry to the parser bytecode.
+		\throw nothrow
+
+		Stores a function taking a string constant and a variable number of numeric
+		arguments. The argument count (a_iArgc) is the number of numeric arguments
+		only; the string is stored separately in the string buffer at index a_iIdx.
+	*/
+	void ParserByteCode::AddMultStrFun(generic_callable_type a_pFun, int a_iArgc, int a_iIdx)
+	{
+		m_iStackPos = m_iStackPos - a_iArgc + 1;
+
+		SToken tok;
+		tok.Cmd = cmFUNC_STR;
+		tok.Fun.argc = -a_iArgc;  // negative argc signals vararg (same convention as cmFUNC vararg)
+		tok.Fun.idx = a_iIdx;
+		tok.Fun.cb = a_pFun;
+		m_vRPN.push_back(tok);
+
+		m_iMaxStackSize = std::max(m_iMaxStackSize, (size_t)m_iStackPos);
+	}
+
+
 	/** \brief Add end marker to bytecode.
 
 		\throw nothrow
@@ -509,12 +550,16 @@ namespace mu
 
 			case cmELSE:
 				stElse.push(i);
+				if (stIf.empty())
+					throw ParserError(ecINTERNAL_ERROR);
 				idx = stIf.top();
 				stIf.pop();
 				m_vRPN[idx].Oprt.offset = i - idx;
 				break;
 
 			case cmENDIF:
+				if (stElse.empty())
+					throw ParserError(ecINTERNAL_ERROR);
 				idx = stElse.top();
 				stElse.pop();
 				m_vRPN[idx].Oprt.offset = i - idx;
@@ -598,9 +643,18 @@ namespace mu
 				break;
 
 			case cmFUNC_STR:
-				mu::console() << _T("CALL STRFUNC\t");
-				mu::console() << _T("[ARG:") << std::dec << m_vRPN[i].Fun.argc << _T("]");
-				mu::console() << _T("[IDX:") << std::dec << m_vRPN[i].Fun.idx << _T("=\"") << m_stringBuffer[m_vRPN[i].Fun.idx] << ("\"]");
+				if (m_vRPN[i].Fun.argc < 0)
+					mu::console() << _T("CALL MULTSTRFUNC\t") << _T("[ARG:") << std::dec << -m_vRPN[i].Fun.argc << _T("]");
+				else
+					mu::console() << _T("CALL STRFUNC\t") << _T("[ARG:") << std::dec << m_vRPN[i].Fun.argc << _T("]");
+
+				{
+					int idx = m_vRPN[i].Fun.idx;
+					if (idx < 0 || idx >= (int)m_stringBuffer.size())
+						throw ParserError(ecINTERNAL_ERROR);
+
+					mu::console() << _T("[IDX:") << std::dec << idx << _T("=\"") << m_stringBuffer[idx] << ("\"]");
+				}
 				mu::console() << _T("[ADDR: 0x") << std::hex << reinterpret_cast<void*>(m_vRPN[i].Fun.cb._pRawFun) << _T("]");
 				mu::console() << _T("[USERDATA: 0x") << std::hex << reinterpret_cast<void*>(m_vRPN[i].Fun.cb._pUserData) << _T("]");
 				mu::console() << _T("\n");

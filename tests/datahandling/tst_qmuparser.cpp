@@ -78,6 +78,8 @@ void TestQMuParser::evaluate_data()
     ADD_TEST("8.6 >> 3", 1);
 
     ADD_TEST("9.5 % 4", 1);
+    ADD_TEST("5 % -1", 0);
+    ADD_TEST("(-2^63) % -1", 0);
 
     /* Floating point result */
     ADD_TEST("1.5 + 1.5", 3);
@@ -115,6 +117,9 @@ void TestQMuParser::evaluateSingleRegister_data()
     ADD_REG_TEST("r(0) & 0xFF", 257, 1);
 
     ADD_REG_TEST("r(0)\n+r(0)", 2, 4);
+
+    ADD_REG_TEST("+r(0)", 2, 2);
+    ADD_REG_TEST("1 - +r(0)", 3, -2);
 }
 
 void TestQMuParser::evaluateSingleRegister()
@@ -260,6 +265,25 @@ void TestQMuParser::evaluateInvalidHexExpr()
     QCOMPARE(parser.errorType(), QMuParser::ErrorType::SYNTAX);
 }
 
+void TestQMuParser::evaluateHexPrefixWithoutDigits_data()
+{
+    QTest::addColumn<QString>("expression");
+
+    QTest::newRow("sign") << QString("5*0x+2");
+    QTest::newRow("space") << QString("0x ff");
+}
+
+void TestQMuParser::evaluateHexPrefixWithoutDigits()
+{
+    QFETCH(QString, expression);
+
+    QMuParser parser(expression);
+
+    QVERIFY(!parser.evaluate());
+    QCOMPARE(parser.value(), 0);
+    QCOMPARE(parser.errorType(), QMuParser::ErrorType::SYNTAX);
+}
+
 void TestQMuParser::evaluateInvalidBinExpr()
 {
     QMuParser parser("0b");
@@ -351,6 +375,26 @@ void TestQMuParser::evaluateDivByZero()
     QCOMPARE(parser.errorType(), QMuParser::ErrorType::OTHER);
 }
 
+void TestQMuParser::evaluateModuloByZero_data()
+{
+    QTest::addColumn<QString>("expression");
+
+    QTest::newRow("zero") << QString("5 % 0");
+    QTest::newRow("truncated to zero") << QString("5 % 0.5");
+}
+
+void TestQMuParser::evaluateModuloByZero()
+{
+    QFETCH(QString, expression);
+
+    QMuParser parser(expression);
+
+    QVERIFY(!parser.evaluate());
+    QCOMPARE(parser.value(), 0);
+    QCOMPARE(parser.errorType(), QMuParser::ErrorType::OTHER);
+    QCOMPARE(parser.msg(), QStringLiteral("Modulo by zero"));
+}
+
 void TestQMuParser::evaluateNaNInf()
 {
     QMuParser parser("1e308*1e308");
@@ -377,6 +421,26 @@ void TestQMuParser::evaluateDecimalSeparatorCombination()
 
     QVERIFY(bSuccess);
     QCOMPARE(parser_1.value(), 1.5);
+}
+
+void TestQMuParser::evaluateDifferentDecimalSeparators()
+{
+    /* Expressions are only parsed at the first evaluation, so create all parsers before evaluating */
+    QMuParser pointFirst("1.5");
+    QMuParser commaLast("2,5");
+
+    QVERIFY(pointFirst.evaluate());
+    QCOMPARE(pointFirst.value(), 1.5);
+    QVERIFY(commaLast.evaluate());
+    QCOMPARE(commaLast.value(), 2.5);
+
+    QMuParser commaFirst("2,5");
+    QMuParser pointLast("1.5");
+
+    QVERIFY(commaFirst.evaluate());
+    QCOMPARE(commaFirst.value(), 2.5);
+    QVERIFY(pointLast.evaluate());
+    QCOMPARE(pointLast.value(), 1.5);
 }
 
 void TestQMuParser::expressionUpdate()

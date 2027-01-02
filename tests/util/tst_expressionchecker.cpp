@@ -102,7 +102,7 @@ void TestExpressionChecker::expressionHasSyntaxError()
 
     QVERIFY(checker.isValid() == false);
     QCOMPARE(checker.result(), 0);
-    QCOMPARE(checker.strError(), "Invalid expression (error at position 11)");
+    QCOMPARE(checker.strError(), "Unexpected end of expression at position 11");
     QCOMPARE(checker.errorPos(), 11);
     QVERIFY(checker.syntaxError());
 }
